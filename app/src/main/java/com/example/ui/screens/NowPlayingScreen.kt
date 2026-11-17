@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.OpenInNew
@@ -102,6 +103,7 @@ fun NowPlayingScreen(
     onTogglePin: (String) -> Unit,
     onSelectQueueIndex: (Int) -> Unit,
     onOpenExternalLink: (String) -> Unit,
+    onLaunchScreensaver: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val accent = LocalZuneAccent.current
@@ -187,6 +189,20 @@ fun NowPlayingScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+                if (item != null && !item.isVideo) {
+                    IconButton(
+                        onClick = onLaunchScreensaver,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("now_playing_screensaver_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = "Launch screensaver",
+                            tint = accent.primary
+                        )
+                    }
                 }
                 IconButton(
                     onClick = { showQueueSheet = true },

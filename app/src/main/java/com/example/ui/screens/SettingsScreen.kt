@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,6 +38,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.model.EqualizerPreset
+import com.example.model.ScreensaverConfig
+import com.example.model.ScreensaverIdleTimeout
+import com.example.model.ScreensaverStyle
 import com.example.model.ZuneAccent
 import com.example.model.ZuneFontStyle
 import com.example.model.ZuneUiStyle
@@ -58,6 +62,7 @@ fun SettingsScreen(
     currentFontStyle: ZuneFontStyle,
     currentUiStyle: ZuneUiStyle,
     currentEqPreset: EqualizerPreset,
+    screensaverConfig: ScreensaverConfig,
     spotifyState: SpotifyUiState,
     pandoraState: PandoraUiState,
     autoFetchWebInfo: Boolean,
@@ -66,6 +71,8 @@ fun SettingsScreen(
     onSelectFontStyle: (ZuneFontStyle) -> Unit,
     onSelectUiStyle: (ZuneUiStyle) -> Unit,
     onSelectEqPreset: (EqualizerPreset) -> Unit,
+    onUpdateScreensaver: ((ScreensaverConfig) -> ScreensaverConfig) -> Unit,
+    onPreviewScreensaver: () -> Unit,
     onToggleAutoFetchWebInfo: (Boolean) -> Unit,
     onRefreshAllWebInfo: () -> Unit,
     onOpenSpotify: () -> Unit,
@@ -84,7 +91,7 @@ fun SettingsScreen(
     ) {
         MetroPivotHeader(
             title = "settings",
-            tabs = listOf("appearance", "equalizer", "services", "about"),
+            tabs = listOf("appearance", "screensaver", "equalizer", "services", "about"),
             selectedTabIndex = selectedTab,
             onTabSelected = { selectedTab = it },
             onBack = onBack,
@@ -260,6 +267,211 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(tokens.cornerRadius))
+                                .background(tokens.tile)
+                                .border(1.dp, accent.primary.copy(alpha = 0.6f), RoundedCornerShape(tokens.cornerRadius))
+                                .padding(16.dp)
+                        ) {
+                            Text(
+                                text = "AUDIO-ONLY IDLE SCREENSAVER",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accent.primary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "enable screensaver",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = ZuneWhite
+                                    )
+                                    Text(
+                                        text = "activates automatically on idle only when exclusively audio is playing",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ZuneTextSecondary
+                                    )
+                                }
+                                Switch(
+                                    checked = screensaverConfig.enabled,
+                                    onCheckedChange = { enabled ->
+                                        onUpdateScreensaver { it.copy(enabled = enabled) }
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = ZuneWhite,
+                                        checkedTrackColor = accent.primary
+                                    ),
+                                    modifier = Modifier.testTag("screensaver_enable_switch")
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            MetroActionTile(
+                                label = "preview screensaver",
+                                accentHighlight = true,
+                                onClick = onPreviewScreensaver,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("settings_preview_screensaver_btn")
+                            )
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "VISUAL STYLE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent.primary
+                        )
+                    }
+                    items(ScreensaverStyle.entries) { style ->
+                        val selected = style == screensaverConfig.style
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(tokens.cornerRadius))
+                                .background(if (selected) accent.primary.copy(alpha = 0.16f) else tokens.tile)
+                                .border(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) accent.primary else tokens.border,
+                                    shape = RoundedCornerShape(tokens.cornerRadius)
+                                )
+                                .clickable { onUpdateScreensaver { it.copy(style = style) } }
+                                .padding(14.dp)
+                                .testTag("screensaver_style_${style.name}"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = style.displayName,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = ZuneWhite
+                                )
+                                Text(
+                                    text = style.subtitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = ZuneTextSecondary
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = "Selected screensaver style",
+                                    tint = accent.primary
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "IDLE DELAY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent.primary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(ScreensaverIdleTimeout.entries) { timeout ->
+                                val selected = timeout == screensaverConfig.timeout
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(tokens.cornerRadius))
+                                        .background(if (selected) accent.primary else tokens.tile)
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (selected) accent.primary else tokens.border,
+                                            shape = RoundedCornerShape(tokens.cornerRadius)
+                                        )
+                                        .clickable { onUpdateScreensaver { it.copy(timeout = timeout) } }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                                        .testTag("screensaver_timeout_${timeout.name}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = timeout.displayName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = ZuneWhite
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "DISPLAY OPTIONS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent.primary
+                        )
+                    }
+
+                    item {
+                        ScreensaverToggleRow(
+                            title = "show digital clock",
+                            subtitle = "displays current time in top-right corner",
+                            checked = screensaverConfig.showClock,
+                            onCheckedChange = { checked ->
+                                onUpdateScreensaver { it.copy(showClock = checked) }
+                            },
+                            testTag = "screensaver_clock_switch"
+                        )
+                    }
+
+                    item {
+                        ScreensaverToggleRow(
+                            title = "panning album backdrop",
+                            subtitle = "subtle slow-drift artwork behind typography",
+                            checked = screensaverConfig.showAlbumArtBackdrop,
+                            onCheckedChange = { checked ->
+                                onUpdateScreensaver { it.copy(showAlbumArtBackdrop = checked) }
+                            },
+                            testTag = "screensaver_backdrop_switch"
+                        )
+                    }
+
+                    item {
+                        ScreensaverToggleRow(
+                            title = "bottom progress strip",
+                            subtitle = "razor-thin track timer along bottom edge",
+                            checked = screensaverConfig.showProgressStrip,
+                            onCheckedChange = { checked ->
+                                onUpdateScreensaver { it.copy(showProgressStrip = checked) }
+                            },
+                            testTag = "screensaver_progress_switch"
+                        )
+                    }
+
+                    item {
+                        ScreensaverToggleRow(
+                            title = "night dimmer veil",
+                            subtitle = "lowers overall brightness for dark rooms",
+                            checked = screensaverConfig.dimMode,
+                            onCheckedChange = { checked ->
+                                onUpdateScreensaver { it.copy(dimMode = checked) }
+                            },
+                            testTag = "screensaver_dim_switch"
+                        )
+                    }
+                }
+            }
+            2 -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
                         Text(
                             text = "HARDWARE AUDIO EQUALIZER",
                             style = MaterialTheme.typography.labelSmall,
@@ -296,7 +508,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            2 -> {
+            3 -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 110.dp),
@@ -426,5 +638,51 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ScreensaverToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    val accent = LocalZuneAccent.current
+    val tokens = LocalZuneThemeTokens.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(tokens.cornerRadius))
+            .background(tokens.tile)
+            .border(1.dp, tokens.border, RoundedCornerShape(tokens.cornerRadius))
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = ZuneWhite
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ZuneTextSecondary
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = ZuneWhite,
+                checkedTrackColor = accent.primary
+            ),
+            modifier = Modifier.testTag(testTag)
+        )
     }
 }

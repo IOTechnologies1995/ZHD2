@@ -15,6 +15,7 @@ import com.example.model.EqualizerPreset
 import com.example.model.PandoraStation
 import com.example.model.PlaybackUiState
 import com.example.model.RadioStream
+import com.example.model.ScreensaverConfig
 import com.example.model.SpotifyPlaylistSummary
 import com.example.model.SpotifyProfile
 import com.example.model.ZuneAccent
@@ -75,6 +76,9 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
 
     val uiStyle: StateFlow<ZuneUiStyle> = prefsRepo.uiStyleFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, ZuneUiStyle.ZUNE_HD)
+
+    val screensaverConfig: StateFlow<ScreensaverConfig> = prefsRepo.screensaverConfigFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ScreensaverConfig())
 
     val equalizerPreset: StateFlow<EqualizerPreset> = prefsRepo.equalizerPresetFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, EqualizerPreset.FLAT)
@@ -348,6 +352,10 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setUiStyle(style: ZuneUiStyle) {
         viewModelScope.launch { prefsRepo.setUiStyle(style) }
+    }
+
+    fun updateScreensaverConfig(transform: (ScreensaverConfig) -> ScreensaverConfig) {
+        viewModelScope.launch { prefsRepo.updateScreensaverConfig(transform) }
     }
 
     fun setEqualizerPreset(preset: EqualizerPreset) {

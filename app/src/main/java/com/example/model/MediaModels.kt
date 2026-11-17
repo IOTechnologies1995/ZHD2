@@ -47,6 +47,30 @@ enum class ZuneUiStyle(val displayName: String, val subtitle: String) {
     WINDOWS_8_METRO("windows 8 metro", "2012 Start Screen solid Live Tile grid")
 }
 
+enum class ScreensaverStyle(val displayName: String, val subtitle: String) {
+    ZUNE_MARQUEE("zune hd marquee", "Gliding giant artist & track kinetic typography"),
+    ALBUM_DRIFT("album drift", "Floating album cover across pitch-black OLED"),
+    AURORA_SPECTRUM("aurora wave", "Animated Zune ribbon waves & centered title")
+}
+
+enum class ScreensaverIdleTimeout(val displayName: String, val delayMs: Long) {
+    SEC_5("5 sec", 5_000L),
+    SEC_10("10 sec", 10_000L),
+    SEC_20("20 sec", 20_000L),
+    SEC_30("30 sec", 30_000L),
+    SEC_60("1 min", 60_000L)
+}
+
+data class ScreensaverConfig(
+    val enabled: Boolean = true,
+    val style: ScreensaverStyle = ScreensaverStyle.ZUNE_MARQUEE,
+    val timeout: ScreensaverIdleTimeout = ScreensaverIdleTimeout.SEC_10,
+    val showClock: Boolean = true,
+    val showAlbumArtBackdrop: Boolean = true,
+    val showProgressStrip: Boolean = true,
+    val dimMode: Boolean = false
+)
+
 enum class EqualizerPreset(val displayName: String, val bandLevelsMb: List<Short>) {
     FLAT("flat", listOf(0, 0, 0, 0, 0)),
     ACOUSTIC("acoustic", listOf(250, 150, 50, 200, 300)),

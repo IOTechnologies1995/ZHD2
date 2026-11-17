@@ -12,6 +12,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.EqualizerPreset
 import com.example.model.PandoraStation
 import com.example.model.RadioStream
+import com.example.model.ScreensaverConfig
+import com.example.model.ScreensaverIdleTimeout
+import com.example.model.ScreensaverStyle
 import com.example.model.ZuneAccent
 import com.example.model.ZuneFontStyle
 import com.example.model.ZuneMediaItem
@@ -65,6 +68,13 @@ class ZhdPreferencesRepository(private val context: Context) {
         val AUTO_FETCH_WEB_INFO = booleanPreferencesKey("auto_fetch_web_info")
         val FONT_STYLE = stringPreferencesKey("zune_font_style")
         val UI_STYLE = stringPreferencesKey("zune_ui_style")
+        val SS_ENABLED = booleanPreferencesKey("ss_enabled")
+        val SS_STYLE = stringPreferencesKey("ss_style")
+        val SS_TIMEOUT = stringPreferencesKey("ss_timeout")
+        val SS_CLOCK = booleanPreferencesKey("ss_clock")
+        val SS_BACKDROP = booleanPreferencesKey("ss_backdrop")
+        val SS_PROGRESS = booleanPreferencesKey("ss_progress")
+        val SS_DIM = booleanPreferencesKey("ss_dim")
     }
 
     val accentFlow: Flow<ZuneAccent> = context.zhdDataStore.data.map { prefs ->
@@ -139,6 +149,44 @@ class ZhdPreferencesRepository(private val context: Context) {
 
     suspend fun setUiStyle(style: ZuneUiStyle) {
         context.zhdDataStore.edit { it[Keys.UI_STYLE] = style.name }
+    }
+
+    val screensaverConfigFlow: Flow<ScreensaverConfig> = context.zhdDataStore.data.map { prefs ->
+        ScreensaverConfig(
+            enabled = prefs[Keys.SS_ENABLED] ?: true,
+            style = ScreensaverStyle.entries.firstOrNull { it.name == prefs[Keys.SS_STYLE] }
+                ?: ScreensaverStyle.ZUNE_MARQUEE,
+            timeout = ScreensaverIdleTimeout.entries.firstOrNull { it.name == prefs[Keys.SS_TIMEOUT] }
+                ?: ScreensaverIdleTimeout.SEC_10,
+            showClock = prefs[Keys.SS_CLOCK] ?: true,
+            showAlbumArtBackdrop = prefs[Keys.SS_BACKDROP] ?: true,
+            showProgressStrip = prefs[Keys.SS_PROGRESS] ?: true,
+            dimMode = prefs[Keys.SS_DIM] ?: false
+        )
+    }
+
+    suspend fun updateScreensaverConfig(transform: (ScreensaverConfig) -> ScreensaverConfig) {
+        context.zhdDataStore.edit { prefs ->
+            val current = ScreensaverConfig(
+                enabled = prefs[Keys.SS_ENABLED] ?: true,
+                style = ScreensaverStyle.entries.firstOrNull { it.name == prefs[Keys.SS_STYLE] }
+                    ?: ScreensaverStyle.ZUNE_MARQUEE,
+                timeout = ScreensaverIdleTimeout.entries.firstOrNull { it.name == prefs[Keys.SS_TIMEOUT] }
+                    ?: ScreensaverIdleTimeout.SEC_10,
+                showClock = prefs[Keys.SS_CLOCK] ?: true,
+                showAlbumArtBackdrop = prefs[Keys.SS_BACKDROP] ?: true,
+                showProgressStrip = prefs[Keys.SS_PROGRESS] ?: true,
+                dimMode = prefs[Keys.SS_DIM] ?: false
+            )
+            val updated = transform(current)
+            prefs[Keys.SS_ENABLED] = updated.enabled
+            prefs[Keys.SS_STYLE] = updated.style.name
+            prefs[Keys.SS_TIMEOUT] = updated.timeout.name
+            prefs[Keys.SS_CLOCK] = updated.showClock
+            prefs[Keys.SS_BACKDROP] = updated.showAlbumArtBackdrop
+            prefs[Keys.SS_PROGRESS] = updated.showProgressStrip
+            prefs[Keys.SS_DIM] = updated.dimMode
+        }
     }
 
     suspend fun setAccent(accent: ZuneAccent) {

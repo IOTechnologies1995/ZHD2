@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,11 +37,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -50,8 +54,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ui.components.ZuneMiniPlayerBar
+import com.example.ui.components.ZuneScreensaverOverlay
 import com.example.ui.components.ZuneStartupSplash
 import com.example.ui.components.zuneNavigationGestures
+import kotlinx.coroutines.delay
 import com.example.ui.screens.HomePanoramaScreen
 import com.example.ui.screens.MusicScreen
 import com.example.ui.screens.NowPlayingScreen
@@ -103,8 +109,11 @@ class MainActivity : ComponentActivity() {
                 uiStyle = uiStyle
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    ZhdAppShell(viewModel = viewModel)
-                    androidx.compose.animation.AnimatedVisibility(
+                    ZhdAppShell(
+                        viewModel = viewModel,
+                        isStartupSplashVisible = showStartupSplash
+                    )
+                    AnimatedVisibility(
                         visible = showStartupSplash,
                         enter = fadeIn(tween(120)),
                         exit = fadeOut(tween(420))
@@ -135,7 +144,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ZhdAppShell(viewModel: ZhdViewModel) {
+private fun ZhdAppShell(
+    viewModel: ZhdViewModel,
+    isStartupSplashVisible: Boolean
+) {
     val context = LocalContext.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -146,6 +158,7 @@ private fun ZhdAppShell(viewModel: ZhdViewModel) {
     val accent by viewModel.accent.collectAsStateWithLifecycle()
     val fontStyle by viewModel.fontStyle.collectAsStateWithLifecycle()
     val uiStyle by viewModel.uiStyle.collectAsStateWithLifecycle()
+    val screensaverConfig by viewModel.screensaverConfig.collectAsStateWithLifecycle()
     val eqPreset by viewModel.equalizerPreset.collectAsStateWithLifecycle()
     val audioLibrary by viewModel.audioLibrary.collectAsStateWithLifecycle()
     val videoLibrary by viewModel.videoLibrary.collectAsStateWithLifecycle()
@@ -160,6 +173,33 @@ private fun ZhdAppShell(viewModel: ZhdViewModel) {
     val autoFetchWebInfo by viewModel.autoFetchWebInfo.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+
+    var isScreensaverActive by remember { mutableStateOf(false) }
+    var isScreensaverPreview by remember { mutableStateOf(false) }
+    var userInteractionTick by remember { mutableIntStateOf(0) }
+
+    val isExclusivelyAudioPlaying = playbackState.isPlaying &&
+        playbackState.currentItem != null &&
+        !playbackState.currentItem!!.isVideo
+
+    LaunchedEffect(
+        isExclusivelyAudioPlaying,
+        screensaverConfig.enabled,
+        screensaverConfig.timeout,
+        userInteractionTick,
+        isStartupSplashVisible,
+        isScreensaverPreview
+    ) {
+        if (isScreensaverPreview) {
+            isScreensaverActive = true
+        } else if (!isExclusivelyAudioPlaying || !screensaverConfig.enabled || isStartupSplashVisible) {
+            isScreensaverActive = false
+        } else {
+            isScreensaverActive = false
+            delay(screensaverConfig.timeout.delayMs)
+            isScreensaverActive = true
+        }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -214,11 +254,25 @@ private fun ZhdAppShell(viewModel: ZhdViewModel) {
         currentRoute != ZhdRoutes.VIDEO_PLAYER
 
     val tokens = LocalZuneThemeTokens.current
-    Scaffold(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(tokens.canvas),
-        containerColor = tokens.canvas,
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial)
+                        if (!isScreensaverActive) {
+                            userInteractionTick++
+                        }
+                    }
+                }
+            }
+    ) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(tokens.canvas),
+            containerColor = tokens.canvas,
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 val accentColors = LocalZuneAccent.current
@@ -513,7 +567,8 @@ private fun ZhdAppShell(viewModel: ZhdViewModel) {
                         onToggleFavorite = { viewModel.toggleFavorite(it) },
                         onTogglePin = { viewModel.togglePin(it) },
                         onSelectQueueIndex = { viewModel.playQueueIndex(it) },
-                        onOpenExternalLink = { url -> viewModel.openSpotifyExternal(context, url) }
+                        onOpenExternalLink = { url -> viewModel.openSpotifyExternal(context, url) },
+                        onLaunchScreensaver = { isScreensaverPreview = true }
                     )
                 }
 
@@ -523,6 +578,7 @@ private fun ZhdAppShell(viewModel: ZhdViewModel) {
                         currentFontStyle = fontStyle,
                         currentUiStyle = uiStyle,
                         currentEqPreset = eqPreset,
+                        screensaverConfig = screensaverConfig,
                         spotifyState = spotifyState,
                         pandoraState = pandoraState,
                         autoFetchWebInfo = autoFetchWebInfo,
@@ -531,6 +587,8 @@ private fun ZhdAppShell(viewModel: ZhdViewModel) {
                         onSelectFontStyle = { viewModel.setFontStyle(it) },
                         onSelectUiStyle = { viewModel.setUiStyle(it) },
                         onSelectEqPreset = { viewModel.setEqualizerPreset(it) },
+                        onUpdateScreensaver = { transform -> viewModel.updateScreensaverConfig(transform) },
+                        onPreviewScreensaver = { isScreensaverPreview = true },
                         onToggleAutoFetchWebInfo = { viewModel.setAutoFetchWebInfo(it) },
                         onRefreshAllWebInfo = { viewModel.fetchWebInfoForAllImported() },
                         onOpenSpotify = { navController.navigate(ZhdRoutes.SPOTIFY) },
@@ -544,6 +602,24 @@ private fun ZhdAppShell(viewModel: ZhdViewModel) {
                     )
                 }
             }
+        }
+        }
+
+        AnimatedVisibility(
+            visible = isScreensaverActive,
+            enter = fadeIn(tween(550)),
+            exit = fadeOut(tween(260))
+        ) {
+            ZuneScreensaverOverlay(
+                playbackState = playbackState,
+                fallbackItem = audioLibrary.firstOrNull(),
+                config = screensaverConfig,
+                onDismiss = {
+                    isScreensaverActive = false
+                    isScreensaverPreview = false
+                    userInteractionTick++
+                }
+            )
         }
     }
 }
