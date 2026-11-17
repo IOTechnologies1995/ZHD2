@@ -1,0 +1,6 @@
+{
+  "name": "ZHD2",
+  "description": "Zune HD Metro-inspired media player supporting local audio and video files, Spotify, and Pandora.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

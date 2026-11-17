@@ -1,0 +1,430 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.example.model.EqualizerPreset
+import com.example.model.ZuneAccent
+import com.example.model.ZuneFontStyle
+import com.example.model.ZuneUiStyle
+import com.example.ui.components.MetroActionTile
+import com.example.ui.components.MetroPivotHeader
+import com.example.ui.theme.LocalZuneAccent
+import com.example.ui.theme.LocalZuneThemeTokens
+import com.example.ui.theme.PandoraBlue
+import com.example.ui.theme.SpotifyEmerald
+import com.example.ui.theme.ZuneTextSecondary
+import com.example.ui.theme.ZuneWhite
+import com.example.ui.theme.fontFamiliesFor
+import com.example.viewmodel.PandoraUiState
+import com.example.viewmodel.SpotifyUiState
+
+@Composable
+fun SettingsScreen(
+    currentAccent: ZuneAccent,
+    currentFontStyle: ZuneFontStyle,
+    currentUiStyle: ZuneUiStyle,
+    currentEqPreset: EqualizerPreset,
+    spotifyState: SpotifyUiState,
+    pandoraState: PandoraUiState,
+    autoFetchWebInfo: Boolean,
+    isFetchingWebInfo: Boolean,
+    onSelectAccent: (ZuneAccent) -> Unit,
+    onSelectFontStyle: (ZuneFontStyle) -> Unit,
+    onSelectUiStyle: (ZuneUiStyle) -> Unit,
+    onSelectEqPreset: (EqualizerPreset) -> Unit,
+    onToggleAutoFetchWebInfo: (Boolean) -> Unit,
+    onRefreshAllWebInfo: () -> Unit,
+    onOpenSpotify: () -> Unit,
+    onOpenPandora: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = LocalZuneAccent.current
+    val tokens = LocalZuneThemeTokens.current
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(tokens.canvas)
+    ) {
+        MetroPivotHeader(
+            title = "settings",
+            tabs = listOf("appearance", "equalizer", "services", "about"),
+            selectedTabIndex = selectedTab,
+            onTabSelected = { selectedTab = it },
+            onBack = onBack,
+            subtitleBadge = "ZHD2 SYSTEM"
+        )
+
+        when (selectedTab) {
+            0 -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        Text(
+                            text = "UI STYLE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent.primary
+                        )
+                    }
+                    items(ZuneUiStyle.entries) { style ->
+                        val selected = style == currentUiStyle
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(tokens.cornerRadius))
+                                .background(if (selected) accent.primary.copy(alpha = 0.16f) else tokens.tile)
+                                .border(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) accent.primary else tokens.border,
+                                    shape = RoundedCornerShape(tokens.cornerRadius)
+                                )
+                                .clickable { onSelectUiStyle(style) }
+                                .padding(14.dp)
+                                .testTag("ui_style_${style.name}"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = style.displayName,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = ZuneWhite
+                                )
+                                Text(
+                                    text = style.subtitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = ZuneTextSecondary
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = "Selected UI style",
+                                    tint = accent.primary
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "FONT STYLE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent.primary
+                        )
+                    }
+                    items(ZuneFontStyle.entries) { fontOption ->
+                        val selected = fontOption == currentFontStyle
+                        val (previewDisplayFamily, previewBodyFamily) = fontFamiliesFor(fontOption)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(tokens.cornerRadius))
+                                .background(if (selected) accent.primary.copy(alpha = 0.16f) else tokens.tile)
+                                .border(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) accent.primary else tokens.border,
+                                    shape = RoundedCornerShape(tokens.cornerRadius)
+                                )
+                                .clickable { onSelectFontStyle(fontOption) }
+                                .padding(14.dp)
+                                .testTag("font_style_${fontOption.name}"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = fontOption.displayName,
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontFamily = previewDisplayFamily
+                                    ),
+                                    color = ZuneWhite
+                                )
+                                Text(
+                                    text = fontOption.subtitle,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = previewBodyFamily
+                                    ),
+                                    color = ZuneTextSecondary
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = "Selected font style",
+                                    tint = accent.primary
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "ACCENT COLOR",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent.primary
+                        )
+                    }
+                    items(ZuneAccent.entries) { item ->
+                        val selected = item == currentAccent
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(tokens.cornerRadius))
+                                .background(tokens.tile)
+                                .border(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) item.primaryColor else tokens.border,
+                                    shape = RoundedCornerShape(tokens.cornerRadius)
+                                )
+                                .clickable { onSelectAccent(item) }
+                                .padding(14.dp)
+                                .testTag("accent_option_${item.name}"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .background(item.primaryColor)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .background(item.secondaryColor)
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Text(
+                                text = item.displayName,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = ZuneWhite,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = "Selected accent",
+                                    tint = item.primaryColor
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            1 -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        Text(
+                            text = "HARDWARE AUDIO EQUALIZER",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent.primary
+                        )
+                    }
+                    items(EqualizerPreset.entries) { preset ->
+                        val selected = preset == currentEqPreset
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .background(if (selected) accent.primary.copy(alpha = 0.16f) else tokens.tile)
+                                .border(1.dp, if (selected) accent.primary else tokens.border)
+                                .clickable { onSelectEqPreset(preset) }
+                                .padding(16.dp)
+                                .testTag("eq_preset_${preset.name}"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = preset.displayName,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = ZuneWhite,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = "Selected EQ preset",
+                                    tint = accent.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            2 -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(tokens.tile)
+                                .border(1.dp, SpotifyEmerald.copy(alpha = 0.6f))
+                                .padding(16.dp)
+                        ) {
+                            Text(text = "SPOTIFY", style = MaterialTheme.typography.labelSmall, color = SpotifyEmerald)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (spotifyState.isConnected) "connected (${spotifyState.profile?.displayName ?: "user"})" else "not connected",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = ZuneWhite
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MetroActionTile(label = "manage spotify", onClick = onOpenSpotify)
+                        }
+                    }
+
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(tokens.tile)
+                                .border(1.dp, PandoraBlue.copy(alpha = 0.6f))
+                                .padding(16.dp)
+                        ) {
+                            Text(text = "PANDORA", style = MaterialTheme.typography.labelSmall, color = PandoraBlue)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (pandoraState.isPandoraAppInstalled) "pandora android app linked" else "web & custom station links active",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = ZuneWhite
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MetroActionTile(label = "open pandora hub", onClick = onOpenPandora)
+                        }
+                    }
+
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(tokens.tile)
+                                .border(1.dp, accent.primary.copy(alpha = 0.6f))
+                                .padding(16.dp)
+                        ) {
+                            Text(
+                                text = "WEB INFO & ARTWORK FETCH",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accent.primary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "auto-fetch on import",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = ZuneWhite
+                                    )
+                                    Text(
+                                        text = "automatically look up album art, artist & album info via iTunes & MusicBrainz",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ZuneTextSecondary
+                                    )
+                                }
+                                Switch(
+                                    checked = autoFetchWebInfo,
+                                    onCheckedChange = onToggleAutoFetchWebInfo,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = ZuneWhite,
+                                        checkedTrackColor = accent.primary
+                                    ),
+                                    modifier = Modifier.testTag("settings_auto_fetch_switch")
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            MetroActionTile(
+                                label = if (isFetchingWebInfo) "fetching web info..." else "refresh imported track info",
+                                accentHighlight = true,
+                                onClick = { if (!isFetchingWebInfo) onRefreshAllWebInfo() },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("settings_refresh_web_info_btn")
+                            )
+                        }
+                    }
+                }
+            }
+            else -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(text = "zhd2", style = MaterialTheme.typography.displayLarge, color = accent.primary)
+                    Text(
+                        text = "Zune & Metro-inspired media player powered by Jetpack Media3 ExoPlayer & MediaSession.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = ZuneWhite
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(tokens.surface)
+                            .border(1.dp, tokens.border)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(text = "COMPATIBLE STANDARD FORMATS", style = MaterialTheme.typography.labelSmall, color = accent.secondary)
+                        Text(
+                            text = "Audio: MP3, FLAC, WAV, AAC, M4A, OGG, OPUS, ALAC, WMA, AIFF\nVideo: MP4, M4V, MKV, WEBM, MOV, 3GP, TS\nStreams: HLS (.m3u8), Shoutcast/Icecast HTTP audio",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ZuneTextSecondary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

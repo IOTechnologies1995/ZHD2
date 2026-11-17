@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">ZHD2</string>
+    <string name="notification_channel_name">ZHD2 Playback</string>
+    <string name="notification_channel_description">Media playback controls for ZHD2</string>
+</resources>
