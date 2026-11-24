@@ -68,7 +68,23 @@ data class ScreensaverConfig(
     val showClock: Boolean = true,
     val showAlbumArtBackdrop: Boolean = true,
     val showProgressStrip: Boolean = true,
-    val dimMode: Boolean = false
+    val dimMode: Boolean = false,
+    val keepScreenAwake: Boolean = true
+)
+
+enum class ZuneBackgroundPreset(val displayName: String, val subtitle: String) {
+    DEFAULT_ZUNE("zune silhouette", "Classic dark Zune HD monochrome stage"),
+    PURE_BLACK("oled black", "Pure pitch-black high-contrast canvas"),
+    NEON_SYNTH("neon horizon", "Warm magenta & sunset synth backdrop"),
+    INDIE_WASH("indie dusk", "Moody atmospheric dusk tones"),
+    RADIO_GRID("metro wave", "Deep teal & electric cyan glow"),
+    CUSTOM_PHOTO("custom photo", "Your chosen device wallpaper")
+}
+
+data class ZuneBackgroundConfig(
+    val preset: ZuneBackgroundPreset = ZuneBackgroundPreset.DEFAULT_ZUNE,
+    val customImagePath: String? = null,
+    val opacity: Float = 0.34f
 )
 
 enum class EqualizerPreset(val displayName: String, val bandLevelsMb: List<Short>) {

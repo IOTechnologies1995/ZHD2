@@ -1,10 +1,13 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -43,31 +45,30 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
 import com.example.model.PandoraStation
 import com.example.model.PlaybackUiState
 import com.example.model.ZuneMediaItem
 import com.example.model.ZuneUiStyle
 import com.example.ui.components.ZuneArtworkBox
 import com.example.ui.components.ZuneEqualizerBars
+import com.example.ui.components.ZuneWallpaperBackdrop
+import com.example.ui.components.zuneHdKineticEntrance
 import com.example.ui.theme.LocalZuneAccent
 import com.example.ui.theme.LocalZuneThemeTokens
 import com.example.ui.theme.LocalZuneUiStyle
@@ -85,7 +86,6 @@ import com.example.ui.theme.ZuneWhite
 import com.example.viewmodel.PandoraUiState
 import com.example.viewmodel.SpotifyUiState
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 @Composable
 fun HomePanoramaScreen(
@@ -190,39 +190,18 @@ private fun ZuneHdPanoramaHome(
     modifier: Modifier = Modifier
 ) {
     val accent = LocalZuneAccent.current
-    val tokens = LocalZuneThemeTokens.current
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
     val scope = rememberCoroutineScope()
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(tokens.canvas)
+        modifier = modifier.fillMaxSize()
     ) {
         val totalProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction
 
-        Image(
-            painter = painterResource(id = R.drawable.img_zune_artist_backdrop),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .offset { IntOffset((-totalProgress * 64f).roundToInt(), 0) }
-                .alpha(0.28f)
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            tokens.canvas.copy(alpha = 0.72f),
-                            tokens.canvas.copy(alpha = 0.45f),
-                            tokens.canvas.copy(alpha = 0.94f)
-                        )
-                    )
-                )
+        // Authentic Zune HD Parallax Custom Wallpaper Canvas
+        ZuneWallpaperBackdrop(
+            parallaxOffsetPx = -totalProgress * 84f,
+            dimOverlayAlpha = 0.42f
         )
 
         Column(
@@ -230,23 +209,27 @@ private fun ZuneHdPanoramaHome(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
+            // Minimal Zune HD Top Panorama Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("zhd2", "quickplay", "services").forEachIndexed { idx, label ->
+                    listOf("zhd2", "pins", "history", "services").forEachIndexed { idx, label ->
                         val active = pagerState.currentPage == idx
                         Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.6.sp),
-                            color = if (active) accent.primary else ZuneTextMuted,
+                            text = label.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                letterSpacing = 1.8.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                            ),
+                            color = if (active) accent.primary else ZuneWhite.copy(alpha = 0.36f),
                             modifier = Modifier
                                 .clickable { scope.launch { pagerState.animateScrollToPage(idx) } }
                                 .padding(vertical = 4.dp)
@@ -266,7 +249,7 @@ private fun ZuneHdPanoramaHome(
                         ZuneEqualizerBars(isPlaying = playbackState.isPlaying)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "NOW PLAYING",
+                            text = "PLAYING",
                             style = MaterialTheme.typography.labelSmall,
                             color = ZuneWhite
                         )
@@ -274,12 +257,16 @@ private fun ZuneHdPanoramaHome(
                 }
             }
 
+            // Authentic Zune HD Peek-a-Boo Panorama (next pane peeks in from the right edge)
             HorizontalPager(
                 state = pagerState,
+                contentPadding = PaddingValues(end = 48.dp),
+                pageSpacing = 8.dp,
+                beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 when (page) {
-                    0 -> PanoramaMainMenuPane(
+                    0 -> ZuneHdKineticMainMenuPane(
                         playbackState = playbackState,
                         audioCount = audioCount,
                         videoCount = videoCount,
@@ -294,8 +281,13 @@ private fun ZuneHdPanoramaHome(
                         onImportFiles = onImportFiles,
                         onImportFolder = onImportFolder
                     )
-                    1 -> PanoramaQuickplayPane(
+                    1 -> ZuneHdPinsPane(
                         pinnedItems = pinnedItems,
+                        currentlyPlayingId = playbackState.currentItem?.id,
+                        isPlaying = playbackState.isPlaying,
+                        onPlayTile = onPlayTile
+                    )
+                    2 -> ZuneHdHistoryPane(
                         recentItems = recentItems,
                         currentlyPlayingId = playbackState.currentItem?.id,
                         isPlaying = playbackState.isPlaying,
@@ -349,16 +341,13 @@ private fun ClassicZuneHomeScreen(
         Triple("settings", "ui style • fonts • eq", onOpenSettings)
     )
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(tokens.canvas, tokens.surface, tokens.canvas)
-                )
-            )
-            .statusBarsPadding()
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        ZuneWallpaperBackdrop(dimOverlayAlpha = 0.72f)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
         // Classic Zune Top Header & Horizontal Twist Strip
         Row(
             modifier = Modifier
@@ -547,6 +536,7 @@ private fun ClassicZuneHomeScreen(
                 )
             }
         }
+        }
     }
 }
 
@@ -575,12 +565,13 @@ private fun Windows8StartScreen(
     val accent = LocalZuneAccent.current
     val tokens = LocalZuneThemeTokens.current
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(tokens.canvas)
-            .statusBarsPadding()
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        ZuneWallpaperBackdrop(dimOverlayAlpha = 0.72f)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -755,6 +746,7 @@ private fun Windows8StartScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -842,8 +834,13 @@ private fun Win8SquareLiveTile(
     }
 }
 
+/**
+ * Authentic 2009 Zune HD Home Main Menu Pane:
+ * Pure giant ultra-light lowercase kinetic typography stack with tactile press-tilt
+ * and staggered turnstile entrance.
+ */
 @Composable
-private fun PanoramaMainMenuPane(
+private fun ZuneHdKineticMainMenuPane(
     playbackState: PlaybackUiState,
     audioCount: Int,
     videoCount: Int,
@@ -861,61 +858,62 @@ private fun PanoramaMainMenuPane(
     val accent = LocalZuneAccent.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 110.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        contentPadding = PaddingValues(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         item {
-            Text(
-                text = "collection",
-                style = MaterialTheme.typography.labelSmall,
-                color = ZuneTextMuted,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-        }
-
-        item {
-            ZuneHomeMenuRow(
+            ZuneHdPureMenuRow(
                 title = "music",
-                meta = "$audioCount TRACKS • MP3 / FLAC / WAV / OGG",
-                icon = Icons.Filled.LibraryMusic,
+                meta = "$audioCount tracks",
+                index = 0,
                 tag = "menu_music",
                 onClick = onOpenMusic
             )
         }
         item {
-            ZuneHomeMenuRow(
+            ZuneHdPureMenuRow(
                 title = "videos",
-                meta = "$videoCount VIDEOS • MP4 / MKV / WEBM",
-                icon = Icons.Filled.VideoLibrary,
+                meta = "$videoCount videos",
+                index = 1,
                 tag = "menu_videos",
                 onClick = onOpenVideos
             )
         }
         item {
-            ZuneHomeMenuRow(
+            ZuneHdPureMenuRow(
                 title = "spotify",
-                meta = if (spotifyConnected) "CONNECTED • PLAYLISTS & PREVIEWS" else "CONNECT ACCOUNT OR OPEN",
-                icon = Icons.Filled.GraphicEq,
-                accentColor = SpotifyEmerald,
+                meta = if (spotifyConnected) "connected" else "connect account",
+                index = 2,
+                highlightColor = SpotifyEmerald,
                 tag = "menu_spotify",
                 onClick = onOpenSpotify
             )
         }
         item {
-            ZuneHomeMenuRow(
+            ZuneHdPureMenuRow(
                 title = "pandora",
-                meta = if (pandoraInstalled) "APP LINKED • STATIONS & LIVE RADIO" else "WEB STATIONS & LIVE RADIO",
-                icon = Icons.Filled.Radio,
-                accentColor = PandoraBlue,
+                meta = if (pandoraInstalled) "app linked • radio" else "stations & streams",
+                index = 3,
+                highlightColor = PandoraBlue,
                 tag = "menu_pandora",
                 onClick = onOpenPandora
             )
         }
         item {
-            ZuneHomeMenuRow(
+            ZuneHdPureMenuRow(
+                title = "now playing",
+                meta = playbackState.currentItem?.title?.lowercase() ?: "queue ready",
+                index = 4,
+                highlightColor = accent.primary,
+                tag = "menu_now_playing",
+                onClick = onOpenNowPlaying
+            )
+        }
+        item {
+            ZuneHdPureMenuRow(
                 title = "settings",
-                meta = "UI STYLE • FONTS • ACCENT • EQUALIZER",
-                icon = Icons.Filled.Settings,
+                meta = "backgrounds • screensaver • style",
+                index = 5,
                 tag = "menu_settings",
                 onClick = onOpenSettings
             )
@@ -923,19 +921,20 @@ private fun PanoramaMainMenuPane(
 
         if (playbackState.currentItem != null) {
             item {
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(18.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(accent.primary.copy(alpha = 0.16f))
-                        .border(1.dp, accent.primary)
+                        .zuneHdKineticEntrance(index = 6)
+                        .background(ZuneBlack.copy(alpha = 0.55f))
+                        .border(1.dp, accent.primary.copy(alpha = 0.75f))
                         .clickable(onClick = onOpenNowPlaying)
-                        .padding(14.dp)
+                        .padding(12.dp)
                         .testTag("home_now_playing_card"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ZuneArtworkBox(item = playbackState.currentItem, size = 56.dp)
-                    Spacer(modifier = Modifier.width(14.dp))
+                    ZuneArtworkBox(item = playbackState.currentItem, size = 50.dp)
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "NOW PLAYING",
@@ -944,7 +943,7 @@ private fun PanoramaMainMenuPane(
                         )
                         Text(
                             text = playbackState.currentItem.title.lowercase(),
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.titleLarge,
                             color = ZuneWhite,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -957,25 +956,17 @@ private fun PanoramaMainMenuPane(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Open Now Playing",
-                        tint = ZuneWhite
-                    )
+                    ZuneEqualizerBars(isPlaying = playbackState.isPlaying)
                 }
             }
         }
 
         item {
-            Spacer(modifier = Modifier.height(18.dp))
-            Text(
-                text = "IMPORT LOCAL MEDIA",
-                style = MaterialTheme.typography.labelSmall,
-                color = ZuneTextMuted,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            Spacer(modifier = Modifier.height(22.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zuneHdKineticEntrance(index = 7),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 HomeActionTile(
@@ -995,7 +986,7 @@ private fun PanoramaMainMenuPane(
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "SWIPE RIGHT: NEXT MENU  •  SWIPE UP: NOW PLAYING",
+                text = "FLICK LEFT FOR PINS & HISTORY  •  SWIPE UP FOR NOW PLAYING",
                 style = MaterialTheme.typography.labelSmall,
                 color = ZuneTextMuted
             )
@@ -1004,50 +995,63 @@ private fun PanoramaMainMenuPane(
 }
 
 @Composable
-private fun ZuneHomeMenuRow(
+private fun ZuneHdPureMenuRow(
     title: String,
     meta: String,
-    icon: ImageVector,
+    index: Int,
     tag: String,
-    accentColor: Color = LocalZuneAccent.current.primary,
+    highlightColor: Color = LocalZuneAccent.current.primary,
     onClick: () -> Unit
 ) {
-    Row(
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.965f else 1f,
+        animationSpec = tween(durationMillis = 100),
+        label = "zune_press_scale"
+    )
+    val pressShift by animateFloatAsState(
+        targetValue = if (isPressed) 14f else 0f,
+        animationSpec = tween(durationMillis = 100),
+        label = "zune_press_shift"
+    )
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
+            .zuneHdKineticEntrance(index = index)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+                translationX = pressShift
+            }
             .minimumInteractiveComponentSize()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(vertical = 4.dp)
+            .testTag(tag)
     ) {
-        Box(
-            modifier = Modifier
-                .width(4.dp)
-                .height(42.dp)
-                .background(accentColor)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.displayLarge.copy(
+                fontSize = 44.sp,
+                lineHeight = 48.sp,
+                fontWeight = FontWeight.ExtraLight,
+                letterSpacing = (-1.5).sp
+            ),
+            color = if (isPressed) highlightColor else ZuneWhite,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.displayMedium,
-                color = ZuneWhite,
-                maxLines = 1
-            )
-            Text(
-                text = meta,
-                style = MaterialTheme.typography.labelSmall,
-                color = ZuneTextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Icon(
-            imageVector = icon,
-            contentDescription = title,
-            tint = accentColor.copy(alpha = 0.85f),
-            modifier = Modifier.size(24.dp)
+        Text(
+            text = meta.uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp),
+            color = if (isPressed) ZuneWhite else ZuneWhite.copy(alpha = 0.42f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1066,7 +1070,7 @@ private fun HomeActionTile(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(tokens.cornerRadius))
-            .background(tokens.tile.copy(alpha = 0.85f))
+            .background(tokens.tile.copy(alpha = 0.72f))
             .border(1.dp, tokens.border, RoundedCornerShape(tokens.cornerRadius))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -1089,9 +1093,8 @@ private fun HomeActionTile(
 }
 
 @Composable
-private fun PanoramaQuickplayPane(
+private fun ZuneHdPinsPane(
     pinnedItems: List<ZuneMediaItem>,
-    recentItems: List<ZuneMediaItem>,
     currentlyPlayingId: String?,
     isPlaying: Boolean,
     onPlayTile: (ZuneMediaItem) -> Unit
@@ -1100,30 +1103,44 @@ private fun PanoramaQuickplayPane(
     val tokens = LocalZuneThemeTokens.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 110.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Text(
-                text = "quickplay",
-                style = MaterialTheme.typography.displayLarge,
+                text = "pins",
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.ExtraLight,
+                    letterSpacing = (-1.6).sp
+                ),
                 color = ZuneWhite
             )
             Text(
-                text = "PINNED & RECENTLY PLAYED",
+                text = "QUICKPLAY ARTWORK TILES",
                 style = MaterialTheme.typography.labelSmall,
                 color = accent.primary
             )
         }
 
-        if (pinnedItems.isNotEmpty()) {
+        if (pinnedItems.isEmpty()) {
             item {
-                Text(
-                    text = "pinned",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = ZuneWhite,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(tokens.tile.copy(alpha = 0.65f))
+                        .border(1.dp, tokens.border)
+                        .padding(18.dp)
+                ) {
+                    Text(
+                        text = "pin favorite songs or albums from your music collection to keep them here on your Zune HD panorama.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = ZuneTextSecondary
+                    )
+                }
+            }
+        } else {
+            item {
                 val rows = pinnedItems.chunked(2)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     rows.forEach { pair ->
@@ -1148,60 +1165,87 @@ private fun PanoramaQuickplayPane(
                 }
             }
         }
+    }
+}
 
+@Composable
+private fun ZuneHdHistoryPane(
+    recentItems: List<ZuneMediaItem>,
+    currentlyPlayingId: String?,
+    isPlaying: Boolean,
+    onPlayTile: (ZuneMediaItem) -> Unit
+) {
+    val accent = LocalZuneAccent.current
+    val tokens = LocalZuneThemeTokens.current
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         item {
             Text(
                 text = "history",
-                style = MaterialTheme.typography.headlineMedium,
-                color = ZuneWhite,
-                modifier = Modifier.padding(bottom = 8.dp)
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.ExtraLight,
+                    letterSpacing = (-1.6).sp
+                ),
+                color = ZuneWhite
             )
-            if (recentItems.isEmpty()) {
+            Text(
+                text = "RECENTLY PLAYED",
+                style = MaterialTheme.typography.labelSmall,
+                color = accent.primary
+            )
+        }
+
+        if (recentItems.isEmpty()) {
+            item {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(tokens.tile.copy(alpha = 0.7f))
+                        .background(tokens.tile.copy(alpha = 0.65f))
                         .border(1.dp, tokens.border)
                         .padding(18.dp)
                 ) {
                     Text(
-                        text = "play any track, video, or stream to populate your quickplay history.",
+                        text = "play any track, video, or stream to populate your Zune HD listening history.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = ZuneTextSecondary
                     )
                 }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    recentItems.take(8).forEach { item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(tokens.tile.copy(alpha = 0.75f))
-                                .clickable { onPlayTile(item) }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            ZuneArtworkBox(item = item, size = 44.dp)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.title.lowercase(),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = ZuneWhite,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${item.artist.uppercase()} • ${item.formatLabel}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ZuneTextSecondary,
-                                    maxLines = 1
-                                )
-                            }
-                            if (item.id == currentlyPlayingId) {
-                                ZuneEqualizerBars(isPlaying = isPlaying)
-                            }
-                        }
+            }
+        } else {
+            items(recentItems.take(12).size) { idx ->
+                val item = recentItems[idx]
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(tokens.tile.copy(alpha = 0.62f))
+                        .clickable { onPlayTile(item) }
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ZuneArtworkBox(item = item, size = 48.dp)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.title.lowercase(),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ZuneWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${item.artist.uppercase()} • ${item.formatLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ZuneTextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (item.id == currentlyPlayingId) {
+                        ZuneEqualizerBars(isPlaying = isPlaying)
                     }
                 }
             }

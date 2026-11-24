@@ -54,6 +54,7 @@ import com.example.model.ZuneMediaItem
 import com.example.ui.components.MetroActionTile
 import com.example.ui.components.MetroPivotHeader
 import com.example.ui.components.ZuneArtworkBox
+import com.example.ui.components.ZuneWallpaperBackdrop
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalZuneAccent
 import com.example.ui.theme.LocalZuneThemeTokens
@@ -77,11 +78,9 @@ fun VideosScreen(
     val tokens = LocalZuneThemeTokens.current
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(tokens.canvas)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        ZuneWallpaperBackdrop(dimOverlayAlpha = 0.74f)
+        Column(modifier = Modifier.fillMaxSize()) {
         MetroPivotHeader(
             title = "videos",
             tabs = listOf("all videos", "formats"),
@@ -223,6 +222,7 @@ fun VideosScreen(
                     }
                 }
             }
+        }
         }
     }
 }

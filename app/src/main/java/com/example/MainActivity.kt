@@ -1,16 +1,21 @@
 package com.example
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -35,6 +40,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +59,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.model.ZuneUiStyle
 import com.example.ui.components.ZuneMiniPlayerBar
 import com.example.ui.components.ZuneScreensaverOverlay
 import com.example.ui.components.ZuneStartupSplash
@@ -101,12 +108,14 @@ class MainActivity : ComponentActivity() {
             val accent by viewModel.accent.collectAsStateWithLifecycle()
             val fontStyle by viewModel.fontStyle.collectAsStateWithLifecycle()
             val uiStyle by viewModel.uiStyle.collectAsStateWithLifecycle()
+            val backgroundConfig by viewModel.backgroundConfig.collectAsStateWithLifecycle()
             var showStartupSplash by rememberSaveable { mutableStateOf(true) }
 
             Zhd2Theme(
                 accent = accent,
                 fontStyle = fontStyle,
-                uiStyle = uiStyle
+                uiStyle = uiStyle,
+                backgroundConfig = backgroundConfig
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     ZhdAppShell(
@@ -159,6 +168,7 @@ private fun ZhdAppShell(
     val fontStyle by viewModel.fontStyle.collectAsStateWithLifecycle()
     val uiStyle by viewModel.uiStyle.collectAsStateWithLifecycle()
     val screensaverConfig by viewModel.screensaverConfig.collectAsStateWithLifecycle()
+    val backgroundConfig by viewModel.backgroundConfig.collectAsStateWithLifecycle()
     val eqPreset by viewModel.equalizerPreset.collectAsStateWithLifecycle()
     val audioLibrary by viewModel.audioLibrary.collectAsStateWithLifecycle()
     val videoLibrary by viewModel.videoLibrary.collectAsStateWithLifecycle()
@@ -199,6 +209,26 @@ private fun ZhdAppShell(
             delay(screensaverConfig.timeout.delayMs)
             isScreensaverActive = true
         }
+    }
+
+    // Prevent device screen from dimming or locking while the Zune screensaver is active
+    val keepScreenAwake = isScreensaverActive && screensaverConfig.keepScreenAwake
+    DisposableEffect(keepScreenAwake) {
+        val window = context.findActivity()?.window
+        if (keepScreenAwake) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    val pickBackgroundLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        uri?.let { viewModel.importCustomBackground(it) }
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -409,7 +439,7 @@ private fun ZhdAppShell(
                             openFolderLauncher.launch(null)
                         },
                         modifier = Modifier.zuneNavigationGestures(
-                            handleHorizontal = true,
+                            handleHorizontal = uiStyle != ZuneUiStyle.ZUNE_HD,
                             handleSwipeUp = true,
                             onSwipeRight = { navigateToNextMenu(ZhdRoutes.HOME) },
                             onSwipeUp = { openNowPlayingOrVideo() }
@@ -442,6 +472,7 @@ private fun ZhdAppShell(
                             openFolderLauncher.launch(null)
                         },
                         modifier = Modifier.zuneNavigationGestures(
+                            handleHorizontal = uiStyle != ZuneUiStyle.ZUNE_HD,
                             onSwipeRight = { navigateToNextMenu(ZhdRoutes.MUSIC) },
                             onSwipeLeft = { navController.popBackStack() },
                             onSwipeUp = { openNowPlayingOrVideo() }
@@ -579,6 +610,7 @@ private fun ZhdAppShell(
                         currentUiStyle = uiStyle,
                         currentEqPreset = eqPreset,
                         screensaverConfig = screensaverConfig,
+                        backgroundConfig = backgroundConfig,
                         spotifyState = spotifyState,
                         pandoraState = pandoraState,
                         autoFetchWebInfo = autoFetchWebInfo,
@@ -589,12 +621,21 @@ private fun ZhdAppShell(
                         onSelectEqPreset = { viewModel.setEqualizerPreset(it) },
                         onUpdateScreensaver = { transform -> viewModel.updateScreensaverConfig(transform) },
                         onPreviewScreensaver = { isScreensaverPreview = true },
+                        onPickCustomBackground = {
+                            pickBackgroundLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onSelectBackgroundPreset = { viewModel.selectBackgroundPreset(it) },
+                        onSetBackgroundOpacity = { viewModel.setBackgroundOpacity(it) },
+                        onResetCustomBackground = { viewModel.clearCustomBackground() },
                         onToggleAutoFetchWebInfo = { viewModel.setAutoFetchWebInfo(it) },
                         onRefreshAllWebInfo = { viewModel.fetchWebInfoForAllImported() },
                         onOpenSpotify = { navController.navigate(ZhdRoutes.SPOTIFY) },
                         onOpenPandora = { navController.navigate(ZhdRoutes.PANDORA) },
                         onBack = { navController.popBackStack() },
                         modifier = Modifier.zuneNavigationGestures(
+                            handleHorizontal = uiStyle != ZuneUiStyle.ZUNE_HD,
                             onSwipeRight = { navigateToNextMenu(ZhdRoutes.SETTINGS) },
                             onSwipeLeft = { navController.popBackStack() },
                             onSwipeUp = { openNowPlayingOrVideo() }
@@ -622,4 +663,10 @@ private fun ZhdAppShell(
             )
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

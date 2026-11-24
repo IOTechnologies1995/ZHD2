@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -47,12 +49,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -62,10 +70,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.model.PlaybackUiState
+import com.example.model.ZuneBackgroundConfig
+import com.example.model.ZuneBackgroundPreset
 import com.example.model.ZuneMediaItem
 import com.example.model.ZuneUiStyle
 import com.example.ui.theme.LocalZuneAccent
+import com.example.ui.theme.LocalZuneBackground
 import com.example.ui.theme.LocalZuneThemeTokens
 import com.example.ui.theme.LocalZuneUiStyle
 import com.example.ui.theme.ZuneBlack
@@ -76,6 +88,8 @@ import com.example.ui.theme.ZuneTextMuted
 import com.example.ui.theme.ZuneTextSecondary
 import com.example.ui.theme.ZuneTile
 import com.example.ui.theme.ZuneWhite
+import kotlinx.coroutines.delay
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -89,6 +103,137 @@ fun formatDuration(ms: Long): String {
         String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
     } else {
         String.format(Locale.US, "%d:%02d", minutes, seconds)
+    }
+}
+
+/**
+ * Zune OS-wide customizable wallpaper backdrop with smooth horizontal panorama parallax
+ * and dark readability vignette.
+ */
+@Composable
+fun ZuneWallpaperBackdrop(
+    modifier: Modifier = Modifier,
+    parallaxOffsetPx: Float = 0f,
+    dimOverlayAlpha: Float = 0.56f,
+    configOverride: ZuneBackgroundConfig? = null
+) {
+    val bgConfig = configOverride ?: LocalZuneBackground.current
+    val tokens = LocalZuneThemeTokens.current
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(tokens.canvas)
+    ) {
+        val imageAlpha = bgConfig.opacity.coerceIn(0.10f, 0.85f)
+        val layerMod = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                scaleX = 1.18f
+                scaleY = 1.18f
+                translationX = parallaxOffsetPx
+            }
+            .alpha(imageAlpha)
+
+        when (bgConfig.preset) {
+            ZuneBackgroundPreset.PURE_BLACK -> Unit
+            ZuneBackgroundPreset.CUSTOM_PHOTO -> {
+                val path = bgConfig.customImagePath
+                if (!path.isNullOrBlank()) {
+                    AsyncImage(
+                        model = File(path),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = layerMod
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_zune_artist_backdrop),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = layerMod
+                    )
+                }
+            }
+            ZuneBackgroundPreset.DEFAULT_ZUNE -> {
+                Image(
+                    painter = painterResource(id = R.drawable.img_zune_artist_backdrop),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = layerMod
+                )
+            }
+            ZuneBackgroundPreset.NEON_SYNTH -> {
+                Image(
+                    painter = painterResource(id = R.drawable.img_album_neon),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = layerMod
+                )
+            }
+            ZuneBackgroundPreset.INDIE_WASH -> {
+                Image(
+                    painter = painterResource(id = R.drawable.img_album_indie),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = layerMod
+                )
+            }
+            ZuneBackgroundPreset.RADIO_GRID -> {
+                Image(
+                    painter = painterResource(id = R.drawable.img_album_radio),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = layerMod
+                )
+            }
+        }
+
+        if (bgConfig.preset != ZuneBackgroundPreset.PURE_BLACK) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                tokens.canvas.copy(alpha = (dimOverlayAlpha + 0.14f).coerceAtMost(0.92f)),
+                                tokens.canvas.copy(alpha = (dimOverlayAlpha - 0.12f).coerceAtLeast(0.18f)),
+                                tokens.canvas.copy(alpha = (dimOverlayAlpha + 0.28f).coerceAtMost(0.96f))
+                            )
+                        )
+                    )
+            )
+        }
+    }
+}
+
+/**
+ * Authentic 2009 Zune HD staggered kinetic turnstile/slide entrance animation for menu items.
+ * Active only in Zune HD OS mode.
+ */
+fun Modifier.zuneHdKineticEntrance(
+    index: Int,
+    triggerKey: Any = Unit
+): Modifier = composed {
+    if (LocalZuneUiStyle.current != ZuneUiStyle.ZUNE_HD) return@composed this
+
+    val progress = remember(triggerKey) { Animatable(0f) }
+    LaunchedEffect(triggerKey) {
+        val staggerMs = (index.coerceAtMost(8) * 32L)
+        if (staggerMs > 0L) delay(staggerMs)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 270, easing = FastOutSlowInEasing)
+        )
+    }
+
+    val p = progress.value
+    this.graphicsLayer {
+        alpha = p
+        translationX = (1f - p) * 72f
+        rotationY = (1f - p) * -14f
+        transformOrigin = TransformOrigin(0f, 0.5f)
+        cameraDistance = 16f * density
     }
 }
 
@@ -196,6 +341,17 @@ fun MetroPivotHeader(
     subtitleBadge: String? = null
 ) {
     val accent = LocalZuneAccent.current
+    val uiStyle = LocalZuneUiStyle.current
+    val isZuneHd = uiStyle == ZuneUiStyle.ZUNE_HD
+    val tabScrollState = rememberScrollState()
+
+    LaunchedEffect(selectedTabIndex, tabs.size) {
+        if (tabs.isNotEmpty() && tabScrollState.maxValue > 0) {
+            val target = (selectedTabIndex.toFloat() / (tabs.size - 1).coerceAtLeast(1) * tabScrollState.maxValue).toInt()
+            tabScrollState.animateScrollTo(target)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -224,29 +380,34 @@ fun MetroPivotHeader(
                 Spacer(modifier = Modifier.width(4.dp))
             }
             Text(
-                text = subtitleBadge ?: "ZHD2",
-                style = MaterialTheme.typography.labelSmall,
-                color = accent.primary
+                text = if (isZuneHd) "${title.uppercase()}  //  ${subtitleBadge ?: "ZHD2"}" else (subtitleBadge ?: "ZHD2"),
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp),
+                color = accent.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
-        Text(
-            text = if (LocalZuneUiStyle.current == ZuneUiStyle.ZUNE_CLASSIC) title.uppercase() else title.lowercase(),
-            style = MaterialTheme.typography.displayLarge,
-            color = ZuneWhite,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 20.dp)
-        )
+        if (!isZuneHd || tabs.isEmpty()) {
+            Text(
+                text = if (uiStyle == ZuneUiStyle.ZUNE_CLASSIC) title.uppercase() else title.lowercase(),
+                style = MaterialTheme.typography.displayLarge,
+                color = ZuneWhite,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+        }
 
         if (tabs.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(if (isZuneHd) 2.dp else 6.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
+                    .horizontalScroll(tabScrollState)
                     .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (isZuneHd) 28.dp else 24.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
                 tabs.forEachIndexed { index, tab ->
                     val selected = index == selectedTabIndex
@@ -254,17 +415,26 @@ fun MetroPivotHeader(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .clickable { onTabSelected(index) }
-                            .padding(vertical = 6.dp)
+                            .padding(vertical = if (isZuneHd) 2.dp else 6.dp)
                             .testTag("pivot_tab_${tab.lowercase().replace(" ", "_")}")
                     ) {
                         Text(
                             text = tab.lowercase(),
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = if (selected) FontWeight.Normal else FontWeight.Light
-                            ),
-                            color = if (selected) ZuneWhite else ZuneTextMuted
+                            style = if (isZuneHd) {
+                                MaterialTheme.typography.displayMedium.copy(
+                                    fontSize = 38.sp,
+                                    lineHeight = 42.sp,
+                                    fontWeight = if (selected) FontWeight.ExtraLight else FontWeight.Thin,
+                                    letterSpacing = (-1.1).sp
+                                )
+                            } else {
+                                MaterialTheme.typography.headlineLarge.copy(
+                                    fontWeight = if (selected) FontWeight.Normal else FontWeight.Light
+                                )
+                            },
+                            color = if (selected) ZuneWhite else ZuneWhite.copy(alpha = 0.28f)
                         )
-                        if (selected) {
+                        if (selected && !isZuneHd) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Box(
                                 modifier = Modifier

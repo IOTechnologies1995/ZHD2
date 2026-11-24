@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.example.model.RadioStream
 import com.example.ui.components.MetroActionTile
 import com.example.ui.components.MetroPivotHeader
+import com.example.ui.components.ZuneWallpaperBackdrop
 import com.example.ui.theme.LocalZuneAccent
 import com.example.ui.theme.LocalZuneThemeTokens
 import com.example.ui.theme.PandoraBlue
@@ -82,11 +83,9 @@ fun PandoraScreen(
     var streamName by rememberSaveable { mutableStateOf("") }
     var streamUrl by rememberSaveable { mutableStateOf("") }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(tokens.canvas)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        ZuneWallpaperBackdrop(dimOverlayAlpha = 0.74f)
+        Column(modifier = Modifier.fillMaxSize()) {
         MetroPivotHeader(
             title = "pandora",
             tabs = tabs,
@@ -411,6 +410,7 @@ fun PandoraScreen(
                     }
                 }
             }
+        }
         }
     }
 }

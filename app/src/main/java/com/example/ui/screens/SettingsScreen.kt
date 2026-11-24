@@ -18,20 +18,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,19 +43,26 @@ import com.example.model.ScreensaverConfig
 import com.example.model.ScreensaverIdleTimeout
 import com.example.model.ScreensaverStyle
 import com.example.model.ZuneAccent
+import com.example.model.ZuneBackgroundConfig
+import com.example.model.ZuneBackgroundPreset
 import com.example.model.ZuneFontStyle
 import com.example.model.ZuneUiStyle
 import com.example.ui.components.MetroActionTile
 import com.example.ui.components.MetroPivotHeader
+import com.example.ui.components.ZuneWallpaperBackdrop
 import com.example.ui.theme.LocalZuneAccent
 import com.example.ui.theme.LocalZuneThemeTokens
 import com.example.ui.theme.PandoraBlue
 import com.example.ui.theme.SpotifyEmerald
+import com.example.ui.theme.ZuneBlack
+import com.example.ui.theme.ZuneBorder
 import com.example.ui.theme.ZuneTextSecondary
 import com.example.ui.theme.ZuneWhite
 import com.example.ui.theme.fontFamiliesFor
 import com.example.viewmodel.PandoraUiState
 import com.example.viewmodel.SpotifyUiState
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -63,6 +71,7 @@ fun SettingsScreen(
     currentUiStyle: ZuneUiStyle,
     currentEqPreset: EqualizerPreset,
     screensaverConfig: ScreensaverConfig,
+    backgroundConfig: ZuneBackgroundConfig,
     spotifyState: SpotifyUiState,
     pandoraState: PandoraUiState,
     autoFetchWebInfo: Boolean,
@@ -73,6 +82,10 @@ fun SettingsScreen(
     onSelectEqPreset: (EqualizerPreset) -> Unit,
     onUpdateScreensaver: ((ScreensaverConfig) -> ScreensaverConfig) -> Unit,
     onPreviewScreensaver: () -> Unit,
+    onPickCustomBackground: () -> Unit,
+    onSelectBackgroundPreset: (ZuneBackgroundPreset) -> Unit,
+    onSetBackgroundOpacity: (Float) -> Unit,
+    onResetCustomBackground: () -> Unit,
     onToggleAutoFetchWebInfo: (Boolean) -> Unit,
     onRefreshAllWebInfo: () -> Unit,
     onOpenSpotify: () -> Unit,
@@ -82,23 +95,32 @@ fun SettingsScreen(
 ) {
     val accent = LocalZuneAccent.current
     val tokens = LocalZuneThemeTokens.current
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val tabs = listOf("appearance", "screensaver", "equalizer", "services", "about")
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
+    val scope = rememberCoroutineScope()
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(tokens.canvas)
-    ) {
-        MetroPivotHeader(
-            title = "settings",
-            tabs = listOf("appearance", "screensaver", "equalizer", "services", "about"),
-            selectedTabIndex = selectedTab,
-            onTabSelected = { selectedTab = it },
-            onBack = onBack,
-            subtitleBadge = "ZHD2 SYSTEM"
+    Box(modifier = modifier.fillMaxSize()) {
+        val totalProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction
+        ZuneWallpaperBackdrop(
+            parallaxOffsetPx = -totalProgress * 30f,
+            dimOverlayAlpha = 0.74f
         )
 
-        when (selectedTab) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            MetroPivotHeader(
+                title = "settings",
+                tabs = tabs,
+                selectedTabIndex = pagerState.currentPage,
+                onTabSelected = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
+                onBack = onBack,
+                subtitleBadge = "ZHD2 SYSTEM"
+            )
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+            when (page) {
             0 -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -106,6 +128,141 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
+                        Text(
+                            text = "CUSTOM BACKGROUND",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent.primary
+                        )
+                    }
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(tokens.cornerRadius))
+                                .background(tokens.tile.copy(alpha = 0.85f))
+                                .border(1.dp, accent.primary.copy(alpha = 0.55f), RoundedCornerShape(tokens.cornerRadius))
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(112.dp)
+                                    .clip(RoundedCornerShape(tokens.cornerRadius))
+                                    .border(1.dp, tokens.border, RoundedCornerShape(tokens.cornerRadius))
+                            ) {
+                                ZuneWallpaperBackdrop(
+                                    dimOverlayAlpha = 0.28f,
+                                    configOverride = backgroundConfig
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .fillMaxWidth()
+                                        .background(ZuneBlack.copy(alpha = 0.62f))
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = backgroundConfig.preset.displayName,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = ZuneWhite
+                                    )
+                                    Text(
+                                        text = "BRIGHTNESS ${(backgroundConfig.opacity * 100f).roundToInt()}%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = accent.primary
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                MetroActionTile(
+                                    label = "choose photo",
+                                    accentHighlight = true,
+                                    onClick = onPickCustomBackground,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("settings_pick_background_btn")
+                                )
+                                if (backgroundConfig.customImagePath != null) {
+                                    MetroActionTile(
+                                        label = "reset",
+                                        onClick = onResetCustomBackground,
+                                        modifier = Modifier.testTag("settings_reset_background_btn")
+                                    )
+                                }
+                            }
+
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val presets = ZuneBackgroundPreset.entries.filter {
+                                    it != ZuneBackgroundPreset.CUSTOM_PHOTO || !backgroundConfig.customImagePath.isNullOrBlank()
+                                }
+                                items(presets) { preset ->
+                                    val selected = preset == backgroundConfig.preset
+                                    Box(
+                                        modifier = Modifier
+                                            .width(120.dp)
+                                            .height(66.dp)
+                                            .clip(RoundedCornerShape(tokens.cornerRadius))
+                                            .border(
+                                                width = if (selected) 2.dp else 1.dp,
+                                                color = if (selected) accent.primary else tokens.border,
+                                                shape = RoundedCornerShape(tokens.cornerRadius)
+                                            )
+                                            .clickable { onSelectBackgroundPreset(preset) }
+                                            .testTag("bg_preset_${preset.name}")
+                                    ) {
+                                        ZuneWallpaperBackdrop(
+                                            dimOverlayAlpha = 0.25f,
+                                            configOverride = backgroundConfig.copy(
+                                                preset = preset,
+                                                opacity = 0.72f
+                                            )
+                                        )
+                                        Text(
+                                            text = preset.displayName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ZuneWhite,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .fillMaxWidth()
+                                                .background(ZuneBlack.copy(alpha = 0.68f))
+                                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (backgroundConfig.preset != ZuneBackgroundPreset.PURE_BLACK) {
+                                Column {
+                                    Text(
+                                        text = "WALLPAPER VISIBILITY (${(backgroundConfig.opacity * 100f).roundToInt()}%)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ZuneTextSecondary
+                                    )
+                                    Slider(
+                                        value = backgroundConfig.opacity,
+                                        onValueChange = onSetBackgroundOpacity,
+                                        valueRange = 0.10f..0.80f,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = ZuneWhite,
+                                            activeTrackColor = accent.primary,
+                                            inactiveTrackColor = ZuneBorder
+                                        ),
+                                        modifier = Modifier.testTag("settings_bg_opacity_slider")
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "UI STYLE",
                             style = MaterialTheme.typography.labelSmall,
@@ -418,6 +575,18 @@ fun SettingsScreen(
 
                     item {
                         ScreensaverToggleRow(
+                            title = "keep screen awake",
+                            subtitle = "prevents device from dimming or locking while screensaver plays",
+                            checked = screensaverConfig.keepScreenAwake,
+                            onCheckedChange = { checked ->
+                                onUpdateScreensaver { it.copy(keepScreenAwake = checked) }
+                            },
+                            testTag = "screensaver_keep_awake_switch"
+                        )
+                    }
+
+                    item {
+                        ScreensaverToggleRow(
                             title = "show digital clock",
                             subtitle = "displays current time in top-right corner",
                             checked = screensaverConfig.showClock,
@@ -636,6 +805,8 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+            }
             }
         }
     }

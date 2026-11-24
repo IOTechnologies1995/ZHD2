@@ -19,10 +19,13 @@ import com.example.model.ScreensaverConfig
 import com.example.model.SpotifyPlaylistSummary
 import com.example.model.SpotifyProfile
 import com.example.model.ZuneAccent
+import com.example.model.ZuneBackgroundConfig
+import com.example.model.ZuneBackgroundPreset
 import com.example.model.ZuneFontStyle
 import com.example.model.ZuneMediaItem
 import com.example.model.ZuneUiStyle
 import com.example.player.ZhdPlayerManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +36,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 
 data class SpotifyUiState(
@@ -79,6 +84,9 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
 
     val screensaverConfig: StateFlow<ScreensaverConfig> = prefsRepo.screensaverConfigFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, ScreensaverConfig())
+
+    val backgroundConfig: StateFlow<ZuneBackgroundConfig> = prefsRepo.backgroundConfigFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ZuneBackgroundConfig())
 
     val equalizerPreset: StateFlow<EqualizerPreset> = prefsRepo.equalizerPresetFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, EqualizerPreset.FLAT)
@@ -356,6 +364,73 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateScreensaverConfig(transform: (ScreensaverConfig) -> ScreensaverConfig) {
         viewModelScope.launch { prefsRepo.updateScreensaverConfig(transform) }
+    }
+
+    fun selectBackgroundPreset(preset: ZuneBackgroundPreset) {
+        viewModelScope.launch {
+            prefsRepo.updateBackgroundConfig { current ->
+                if (preset == ZuneBackgroundPreset.CUSTOM_PHOTO && current.customImagePath.isNullOrBlank()) {
+                    current
+                } else {
+                    current.copy(preset = preset)
+                }
+            }
+        }
+    }
+
+    fun setBackgroundOpacity(opacity: Float) {
+        viewModelScope.launch {
+            prefsRepo.updateBackgroundConfig { it.copy(opacity = opacity.coerceIn(0.10f, 0.80f)) }
+        }
+    }
+
+    fun importCustomBackground(uri: Uri) {
+        viewModelScope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val dir = File(app.filesDir, "zune_backgrounds").apply { mkdirs() }
+                    dir.listFiles()?.forEach { it.delete() }
+                    val destFile = File(dir, "bg_${System.currentTimeMillis()}.jpg")
+                    app.contentResolver.openInputStream(uri)?.use { input ->
+                        destFile.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    } ?: return@runCatching null
+                    destFile.absolutePath
+                }.getOrNull()
+            }
+
+            if (savedPath != null) {
+                prefsRepo.updateBackgroundConfig {
+                    it.copy(
+                        preset = ZuneBackgroundPreset.CUSTOM_PHOTO,
+                        customImagePath = savedPath
+                    )
+                }
+                _statusMessage.value = "Custom Zune background applied."
+            } else {
+                _statusMessage.value = "Could not load selected image."
+            }
+        }
+    }
+
+    fun clearCustomBackground() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(getApplication<Application>().filesDir, "zune_backgrounds")
+                    dir.listFiles()?.forEach { it.delete() }
+                }
+            }
+            prefsRepo.updateBackgroundConfig {
+                it.copy(
+                    preset = ZuneBackgroundPreset.DEFAULT_ZUNE,
+                    customImagePath = null
+                )
+            }
+            _statusMessage.value = "Background reset to default Zune silhouette."
+        }
     }
 
     fun setEqualizerPreset(preset: EqualizerPreset) {

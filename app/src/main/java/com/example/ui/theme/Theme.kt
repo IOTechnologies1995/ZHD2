@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.ZuneAccent
+import com.example.model.ZuneBackgroundConfig
 import com.example.model.ZuneFontStyle
 import com.example.model.ZuneUiStyle
 
@@ -46,11 +47,16 @@ val LocalZuneThemeTokens = staticCompositionLocalOf {
     )
 }
 
+val LocalZuneBackground = staticCompositionLocalOf {
+    ZuneBackgroundConfig()
+}
+
 @Composable
 fun Zhd2Theme(
     accent: ZuneAccent = ZuneAccent.MAGENTA,
     fontStyle: ZuneFontStyle = ZuneFontStyle.METRO_LIGHT,
     uiStyle: ZuneUiStyle = ZuneUiStyle.ZUNE_HD,
+    backgroundConfig: ZuneBackgroundConfig = ZuneBackgroundConfig(),
     content: @Composable () -> Unit
 ) {
     val accentColors = ZuneAccentColors(
@@ -114,7 +120,8 @@ fun Zhd2Theme(
     CompositionLocalProvider(
         LocalZuneAccent provides accentColors,
         LocalZuneUiStyle provides uiStyle,
-        LocalZuneThemeTokens provides uiTokens
+        LocalZuneThemeTokens provides uiTokens,
+        LocalZuneBackground provides backgroundConfig
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

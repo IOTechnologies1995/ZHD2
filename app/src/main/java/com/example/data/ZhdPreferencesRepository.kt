@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -16,6 +17,8 @@ import com.example.model.ScreensaverConfig
 import com.example.model.ScreensaverIdleTimeout
 import com.example.model.ScreensaverStyle
 import com.example.model.ZuneAccent
+import com.example.model.ZuneBackgroundConfig
+import com.example.model.ZuneBackgroundPreset
 import com.example.model.ZuneFontStyle
 import com.example.model.ZuneMediaItem
 import com.example.model.ZuneUiStyle
@@ -75,6 +78,10 @@ class ZhdPreferencesRepository(private val context: Context) {
         val SS_BACKDROP = booleanPreferencesKey("ss_backdrop")
         val SS_PROGRESS = booleanPreferencesKey("ss_progress")
         val SS_DIM = booleanPreferencesKey("ss_dim")
+        val SS_KEEP_AWAKE = booleanPreferencesKey("ss_keep_awake")
+        val BG_PRESET = stringPreferencesKey("zune_bg_preset")
+        val BG_CUSTOM_PATH = stringPreferencesKey("zune_bg_custom_path")
+        val BG_OPACITY = floatPreferencesKey("zune_bg_opacity")
     }
 
     val accentFlow: Flow<ZuneAccent> = context.zhdDataStore.data.map { prefs ->
@@ -161,7 +168,8 @@ class ZhdPreferencesRepository(private val context: Context) {
             showClock = prefs[Keys.SS_CLOCK] ?: true,
             showAlbumArtBackdrop = prefs[Keys.SS_BACKDROP] ?: true,
             showProgressStrip = prefs[Keys.SS_PROGRESS] ?: true,
-            dimMode = prefs[Keys.SS_DIM] ?: false
+            dimMode = prefs[Keys.SS_DIM] ?: false,
+            keepScreenAwake = prefs[Keys.SS_KEEP_AWAKE] ?: true
         )
     }
 
@@ -176,7 +184,8 @@ class ZhdPreferencesRepository(private val context: Context) {
                 showClock = prefs[Keys.SS_CLOCK] ?: true,
                 showAlbumArtBackdrop = prefs[Keys.SS_BACKDROP] ?: true,
                 showProgressStrip = prefs[Keys.SS_PROGRESS] ?: true,
-                dimMode = prefs[Keys.SS_DIM] ?: false
+                dimMode = prefs[Keys.SS_DIM] ?: false,
+                keepScreenAwake = prefs[Keys.SS_KEEP_AWAKE] ?: true
             )
             val updated = transform(current)
             prefs[Keys.SS_ENABLED] = updated.enabled
@@ -186,6 +195,38 @@ class ZhdPreferencesRepository(private val context: Context) {
             prefs[Keys.SS_BACKDROP] = updated.showAlbumArtBackdrop
             prefs[Keys.SS_PROGRESS] = updated.showProgressStrip
             prefs[Keys.SS_DIM] = updated.dimMode
+            prefs[Keys.SS_KEEP_AWAKE] = updated.keepScreenAwake
+        }
+    }
+
+    val backgroundConfigFlow: Flow<ZuneBackgroundConfig> = context.zhdDataStore.data.map { prefs ->
+        val rawPreset = prefs[Keys.BG_PRESET]
+        val preset = ZuneBackgroundPreset.entries.firstOrNull { it.name == rawPreset }
+            ?: ZuneBackgroundPreset.DEFAULT_ZUNE
+        ZuneBackgroundConfig(
+            preset = preset,
+            customImagePath = prefs[Keys.BG_CUSTOM_PATH],
+            opacity = (prefs[Keys.BG_OPACITY] ?: 0.34f).coerceIn(0.10f, 0.80f)
+        )
+    }
+
+    suspend fun updateBackgroundConfig(transform: (ZuneBackgroundConfig) -> ZuneBackgroundConfig) {
+        context.zhdDataStore.edit { prefs ->
+            val rawPreset = prefs[Keys.BG_PRESET]
+            val current = ZuneBackgroundConfig(
+                preset = ZuneBackgroundPreset.entries.firstOrNull { it.name == rawPreset }
+                    ?: ZuneBackgroundPreset.DEFAULT_ZUNE,
+                customImagePath = prefs[Keys.BG_CUSTOM_PATH],
+                opacity = (prefs[Keys.BG_OPACITY] ?: 0.34f).coerceIn(0.10f, 0.80f)
+            )
+            val updated = transform(current)
+            prefs[Keys.BG_PRESET] = updated.preset.name
+            if (updated.customImagePath.isNullOrBlank()) {
+                prefs.remove(Keys.BG_CUSTOM_PATH)
+            } else {
+                prefs[Keys.BG_CUSTOM_PATH] = updated.customImagePath
+            }
+            prefs[Keys.BG_OPACITY] = updated.opacity.coerceIn(0.10f, 0.80f)
         }
     }
 

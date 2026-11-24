@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDownload
@@ -56,6 +58,7 @@ import com.example.ui.components.MetroAlphabetOverlay
 import com.example.ui.components.MetroPivotHeader
 import com.example.ui.components.ZuneArtworkBox
 import com.example.ui.components.ZuneEqualizerBars
+import com.example.ui.components.ZuneWallpaperBackdrop
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalZuneAccent
 import com.example.ui.theme.LocalZuneThemeTokens
@@ -88,9 +91,8 @@ fun MusicScreen(
     modifier: Modifier = Modifier
 ) {
     val accent = LocalZuneAccent.current
-    val tokens = LocalZuneThemeTokens.current
     val tabs = listOf("songs", "albums", "artists", "genres", "favorites")
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
     var showAlphabetOverlay by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -112,17 +114,18 @@ fun MusicScreen(
         map
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(tokens.canvas)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        val totalProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction
+        ZuneWallpaperBackdrop(
+            parallaxOffsetPx = -totalProgress * 36f,
+            dimOverlayAlpha = 0.70f
+        )
         Column(modifier = Modifier.fillMaxSize()) {
             MetroPivotHeader(
                 title = "music",
                 tabs = tabs,
-                selectedTabIndex = selectedTab,
-                onTabSelected = { selectedTab = it },
+                selectedTabIndex = pagerState.currentPage,
+                onTabSelected = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
                 onBack = onBack,
                 subtitleBadge = "COLLECTION • ${tracks.size} TRACKS"
             )
@@ -171,7 +174,11 @@ fun MusicScreen(
                 }
             }
 
-            when (selectedTab) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+            when (page) {
                 0 -> {
                     LazyColumn(
                         state = listState,
@@ -366,6 +373,7 @@ fun MusicScreen(
                         }
                     }
                 }
+            }
             }
         }
 

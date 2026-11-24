@@ -51,6 +51,7 @@ import com.example.model.ZuneMediaItem
 import com.example.ui.components.MetroActionTile
 import com.example.ui.components.MetroPivotHeader
 import com.example.ui.components.ZuneArtworkBox
+import com.example.ui.components.ZuneWallpaperBackdrop
 import com.example.ui.theme.LocalZuneAccent
 import com.example.ui.theme.LocalZuneThemeTokens
 import com.example.ui.theme.SpotifyEmerald
@@ -84,11 +85,9 @@ fun SpotifyScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchInput by rememberSaveable { mutableStateOf(state.searchQuery) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(tokens.canvas)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        ZuneWallpaperBackdrop(dimOverlayAlpha = 0.74f)
+        Column(modifier = Modifier.fillMaxSize()) {
         MetroPivotHeader(
             title = "spotify",
             tabs = if (state.isConnected) tabs else emptyList(),
@@ -386,6 +385,7 @@ fun SpotifyScreen(
                     }
                 }
             }
+        }
         }
     }
 }
