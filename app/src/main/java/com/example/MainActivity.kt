@@ -358,8 +358,6 @@ private fun ZhdAppShell(
                     ZhdRoutes.HOME,
                     ZhdRoutes.MUSIC,
                     ZhdRoutes.VIDEOS,
-                    ZhdRoutes.SPOTIFY,
-                    ZhdRoutes.PANDORA,
                     ZhdRoutes.SETTINGS
                 )
                 val idx = menuOrder.indexOf(fromRoute)
