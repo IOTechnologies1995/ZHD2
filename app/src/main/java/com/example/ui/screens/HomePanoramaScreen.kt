@@ -261,15 +261,16 @@ private fun ZuneHdPanoramaHome(
             HorizontalPager(
                 state = pagerState,
                 contentPadding = PaddingValues(end = 48.dp),
-                pageSpacing = (-12).dp,
+                pageSpacing = 8.dp,
                 beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 val offset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                 Box(
                     modifier = Modifier.fillMaxSize().graphicsLayer {
+                        clip = true
                         val distance = kotlin.math.abs(offset).coerceIn(0f, 1f)
-                        translationX = offset * size.width * 0.12f
+                        translationX = 0f
                         scaleX = 1f - distance * 0.045f
                         scaleY = 1f - distance * 0.045f
                         alpha = 1f - distance * 0.22f
