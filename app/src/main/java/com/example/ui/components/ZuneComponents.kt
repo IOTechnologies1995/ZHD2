@@ -137,6 +137,18 @@ fun ZuneWallpaperBackdrop(
 
         when (bgConfig.preset) {
             ZuneBackgroundPreset.PURE_BLACK -> Unit
+            ZuneBackgroundPreset.ALBUM_ART -> {
+                val artwork = com.example.ui.theme.LocalZuneAlbumArt.current
+                AsyncImage(
+                    model = coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current)
+                        .data(artwork).crossfade(true).build(),
+                    fallback = painterResource(R.drawable.img_zune_artist_backdrop),
+                    error = painterResource(R.drawable.img_zune_artist_backdrop),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = layerMod
+                )
+            }
             ZuneBackgroundPreset.CUSTOM_PHOTO -> {
                 val path = bgConfig.customImagePath
                 if (!path.isNullOrBlank()) {
@@ -261,6 +273,8 @@ fun ZuneArtworkBox(
                 AsyncImage(
                     model = item?.artworkUri,
                     contentDescription = "${item?.title ?: "Media"} artwork",
+                    error = painterResource(R.drawable.zhd2_icon_art),
+                    fallback = painterResource(R.drawable.zhd2_icon_art),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -274,12 +288,7 @@ fun ZuneArtworkBox(
                 )
             }
             else -> {
-                Icon(
-                    imageVector = Icons.Filled.MusicNote,
-                    contentDescription = "Default media artwork",
-                    tint = accent.primary,
-                    modifier = Modifier.size(28.dp)
-                )
+                Image(painter = painterResource(R.drawable.zhd2_icon_art), contentDescription = "ZHD2 logo", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
         }
     }

@@ -69,15 +69,15 @@ class MediaInfoFetcher(private val context: Context) {
 
             if (searchQuery.isBlank()) return@withContext item
 
-            val fetched = queryITunes(searchQuery, item.isVideo)
-                ?: (if (!item.isVideo) queryMusicBrainz(parsedArtist, parsedTitle) else null)
+            val fetched = queryITunes(searchQuery, item.isVideo, parsedArtist, parsedTitle)
+                ?: (if (!item.isVideo && parsedArtist.isNotBlank()) queryMusicBrainz(parsedArtist, parsedTitle) else null)
                 ?: return@withContext item
 
             var resolvedArtUri = item.artworkUri
             if (forceRefresh || resolvedArtUri.isNullOrBlank()) {
                 val remoteArt = fetched.artworkUrl
                 if (!remoteArt.isNullOrBlank()) {
-                    resolvedArtUri = downloadArtworkToCache(item.id, remoteArt) ?: remoteArt
+                    resolvedArtUri = downloadArtworkToCache(item.id, remoteArt) ?: resolvedArtUri
                 }
             }
 
@@ -130,12 +130,12 @@ class MediaInfoFetcher(private val context: Context) {
             )
         }
 
-    private suspend fun queryITunes(query: String, isVideo: Boolean): FetchedTrackInfo? {
+    private suspend fun queryITunes(query: String, isVideo: Boolean, artist: String, title: String): FetchedTrackInfo? {
         return runCatching {
             val media = if (isVideo) "musicVideo" else "music"
             val entity = if (isVideo) "musicVideo" else "song"
             val response = itunesApi.search(term = query, media = media, entity = entity, limit = 5)
-            val best = response.results.firstOrNull { !it.trackName.isNullOrBlank() }
+            val best = response.results.firstOrNull { cleanTrackString(it.trackName.orEmpty()).equals(cleanTrackString(title), true) && artist.isNotBlank() && cleanTrackString(it.artistName.orEmpty()).equals(cleanTrackString(artist), true) }
                 ?: return@runCatching null
 
             val hiResArt = best.artworkUrl100
@@ -166,7 +166,7 @@ class MediaInfoFetcher(private val context: Context) {
                 }
             }
             val resp = musicBrainzApi.searchRecordings(query = luceneQuery)
-            val rec = resp.recordings.firstOrNull() ?: return@runCatching null
+            val rec = resp.recordings.firstOrNull { cleanTrackString(it.title.orEmpty()).equals(cleanTrackString(title), true) && it.artistCredit.any { credit -> cleanTrackString(credit.name.orEmpty()).equals(cleanTrackString(artist), true) } } ?: return@runCatching null
             val release = rec.releases.firstOrNull()
             val artUrl = release?.id?.takeIf { it.isNotBlank() }?.let { mbid ->
                 "https://coverartarchive.org/release/$mbid/front-500"
@@ -193,7 +193,7 @@ class MediaInfoFetcher(private val context: Context) {
                 if (!resp.isSuccessful) return@runCatching null
                 val bytes = resp.body?.bytes() ?: return@runCatching null
                 if (bytes.isEmpty()) return@runCatching null
-                val outFile = File(context.cacheDir, "web_art_${itemId.hashCode()}.jpg")
+                val outFile = File(context.filesDir, "web_art_${itemId.hashCode()}.jpg")
                 FileOutputStream(outFile).use { it.write(bytes) }
                 Uri.fromFile(outFile).toString()
             }

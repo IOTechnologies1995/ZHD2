@@ -124,29 +124,7 @@ fun NowPlayingScreen(
                 onSwipeUp = { showQueueSheet = true }
             )
     ) {
-        // Atmospheric Zune Artist Backdrop
-        Image(
-            painter = painterResource(id = R.drawable.img_zune_artist_backdrop),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(0.32f)
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            ZuneBlack.copy(alpha = 0.78f),
-                            ZuneBlack.copy(alpha = 0.48f),
-                            ZuneBlack.copy(alpha = 0.96f)
-                        )
-                    )
-                )
-        )
+        com.example.ui.components.ZuneWallpaperBackdrop(dimOverlayAlpha = 0.68f)
 
         Column(
             modifier = Modifier
@@ -312,14 +290,34 @@ fun NowPlayingScreen(
                 }
             }
 
-            if (!item?.externalDeepLink.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                MetroActionTile(
-                    label = "open full track in spotify",
-                    accentHighlight = true,
-                    onClick = { onOpenExternalLink(item!!.externalDeepLink!!) },
-                    modifier = Modifier.fillMaxWidth()
-                )
+            if (item != null && !item.isVideo) {
+                var showSpotifyMenu by remember { mutableStateOf(false) }
+                Box {
+                    MetroActionTile(
+                        label = "find on spotify",
+                        accentHighlight = true,
+                        onClick = { showSpotifyMenu = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = showSpotifyMenu,
+                        onDismissRequest = { showSpotifyMenu = false }
+                    ) {
+                        listOf(
+                            "song" to "${item.title} ${item.artist}",
+                            "album" to "${item.album} ${item.artist}",
+                            "artist" to item.artist
+                        ).forEach { (label, query) ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("find $label") },
+                                onClick = {
+                                    showSpotifyMenu = false
+                                    onOpenExternalLink("https://open.spotify.com/search/" + android.net.Uri.encode(query))
+                                }
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.weight(1f))

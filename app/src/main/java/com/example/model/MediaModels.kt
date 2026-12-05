@@ -48,6 +48,8 @@ enum class ZuneUiStyle(val displayName: String, val subtitle: String) {
 }
 
 enum class ScreensaverStyle(val displayName: String, val subtitle: String) {
+    HERITAGE_DESKTOP("heritage desktop", "Rotating album wall and featured track"),
+    HERITAGE_HD("heritage hd", "Oversized kinetic artist typography"),
     ZUNE_MARQUEE("zune hd marquee", "Gliding giant artist & track kinetic typography"),
     ALBUM_DRIFT("album drift", "Floating album cover across pitch-black OLED"),
     AURORA_SPECTRUM("aurora wave", "Animated Zune ribbon waves & centered title")
@@ -78,6 +80,7 @@ enum class ZuneBackgroundPreset(val displayName: String, val subtitle: String) {
     NEON_SYNTH("neon horizon", "Warm magenta & sunset synth backdrop"),
     INDIE_WASH("indie dusk", "Moody atmospheric dusk tones"),
     RADIO_GRID("metro wave", "Deep teal & electric cyan glow"),
+    ALBUM_ART("album artwork", "Artwork from the current track"),
     CUSTOM_PHOTO("custom photo", "Your chosen device wallpaper")
 }
 

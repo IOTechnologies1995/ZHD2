@@ -190,7 +190,7 @@ private fun ZuneHdPanoramaHome(
     modifier: Modifier = Modifier
 ) {
     val accent = LocalZuneAccent.current
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val scope = rememberCoroutineScope()
 
     BoxWithConstraints(
@@ -221,7 +221,7 @@ private fun ZuneHdPanoramaHome(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("zhd2", "pins", "history", "services").forEachIndexed { idx, label ->
+                    listOf("zhd2", "pins", "history").forEachIndexed { idx, label ->
                         val active = pagerState.currentPage == idx
                         Text(
                             text = label.uppercase(),
@@ -265,6 +265,17 @@ private fun ZuneHdPanoramaHome(
                 beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
+                val offset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                Box(
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        clip = true
+                        val distance = kotlin.math.abs(offset).coerceIn(0f, 1f)
+                        translationX = 0f
+                        scaleX = 1f - distance * 0.045f
+                        scaleY = 1f - distance * 0.045f
+                        alpha = 1f - distance * 0.22f
+                    }
+                ) {
                 when (page) {
                     0 -> ZuneHdKineticMainMenuPane(
                         playbackState = playbackState,
@@ -293,13 +304,8 @@ private fun ZuneHdPanoramaHome(
                         isPlaying = playbackState.isPlaying,
                         onPlayTile = onPlayTile
                     )
-                    else -> PanoramaServicesPane(
-                        spotifyState = spotifyState,
-                        pandoraState = pandoraState,
-                        onOpenSpotify = onOpenSpotify,
-                        onOpenPandora = onOpenPandora,
-                        onLaunchPandoraStation = onLaunchPandoraStation
-                    )
+                    else -> Unit
+                }
                 }
             }
         }
@@ -335,8 +341,6 @@ private fun ClassicZuneHomeScreen(
     val classicItems = listOf(
         Triple("music", "$audioCount tracks • mp3/flac/wav", onOpenMusic),
         Triple("videos", "$videoCount videos • mp4/mkv/webm", onOpenVideos),
-        Triple("spotify", if (spotifyState.isConnected) "connected" else "connect account", onOpenSpotify),
-        Triple("pandora", if (pandoraState.isPandoraAppInstalled) "app linked" else "stations & radio", onOpenPandora),
         Triple("now playing", playbackState.currentItem?.title?.lowercase() ?: "open player", onOpenNowPlaying),
         Triple("settings", "ui style • fonts • eq", onOpenSettings)
     )
@@ -635,33 +639,6 @@ private fun Windows8StartScreen(
                 }
             }
 
-            // Two 1x1 Square Live Tiles: Spotify + Pandora
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Win8SquareLiveTile(
-                        title = "spotify",
-                        badge = if (spotifyState.isConnected) "ON" else "CONNECT",
-                        bgColor = SpotifyEmerald.copy(alpha = 0.85f),
-                        icon = Icons.Filled.GraphicEq,
-                        tag = "win8_tile_spotify",
-                        onClick = onOpenSpotify,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Win8SquareLiveTile(
-                        title = "pandora",
-                        badge = "${pandoraState.stations.size}",
-                        bgColor = PandoraBlue,
-                        icon = Icons.Filled.Radio,
-                        tag = "win8_tile_pandora",
-                        onClick = onOpenPandora,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
             // Pinned Artwork Live Tile (Wide 2x1 if pinned item exists)
             val featured = playbackState.currentItem ?: pinnedItems.firstOrNull()
             if (featured != null) {
@@ -877,26 +854,6 @@ private fun ZuneHdKineticMainMenuPane(
                 index = 1,
                 tag = "menu_videos",
                 onClick = onOpenVideos
-            )
-        }
-        item {
-            ZuneHdPureMenuRow(
-                title = "spotify",
-                meta = if (spotifyConnected) "connected" else "connect account",
-                index = 2,
-                highlightColor = SpotifyEmerald,
-                tag = "menu_spotify",
-                onClick = onOpenSpotify
-            )
-        }
-        item {
-            ZuneHdPureMenuRow(
-                title = "pandora",
-                meta = if (pandoraInstalled) "app linked • radio" else "stations & streams",
-                index = 3,
-                highlightColor = PandoraBlue,
-                tag = "menu_pandora",
-                onClick = onOpenPandora
             )
         }
         item {

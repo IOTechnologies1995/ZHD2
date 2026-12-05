@@ -109,13 +109,16 @@ class MainActivity : ComponentActivity() {
             val fontStyle by viewModel.fontStyle.collectAsStateWithLifecycle()
             val uiStyle by viewModel.uiStyle.collectAsStateWithLifecycle()
             val backgroundConfig by viewModel.backgroundConfig.collectAsStateWithLifecycle()
+            val themePlayback by viewModel.playbackState.collectAsStateWithLifecycle()
+            val themeItem = themePlayback.currentItem
             var showStartupSplash by rememberSaveable { mutableStateOf(true) }
 
             Zhd2Theme(
                 accent = accent,
                 fontStyle = fontStyle,
                 uiStyle = uiStyle,
-                backgroundConfig = backgroundConfig
+                backgroundConfig = backgroundConfig,
+                albumArt = themeItem?.artworkUri?.takeIf { it.isNotBlank() } ?: themeItem?.artworkResId
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     ZhdAppShell(
@@ -132,6 +135,26 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
+        }
+    }
+
+    private val audioPermission: String
+        get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private val audioPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.refreshDeviceMusic()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (ContextCompat.checkSelfPermission(this, audioPermission) == PackageManager.PERMISSION_GRANTED) {
+            viewModel.refreshDeviceMusic()
+        } else {
+            val prefs = getPreferences(Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("audio_permission_requested", false)) {
+                prefs.edit().putBoolean("audio_permission_requested", true).apply()
+                audioPermissionLauncher.launch(audioPermission)
             }
         }
     }
@@ -358,8 +381,6 @@ private fun ZhdAppShell(
                     ZhdRoutes.HOME,
                     ZhdRoutes.MUSIC,
                     ZhdRoutes.VIDEOS,
-                    ZhdRoutes.SPOTIFY,
-                    ZhdRoutes.PANDORA,
                     ZhdRoutes.SETTINGS
                 )
                 val idx = menuOrder.indexOf(fromRoute)
@@ -652,6 +673,7 @@ private fun ZhdAppShell(
             exit = fadeOut(tween(260))
         ) {
             ZuneScreensaverOverlay(
+                library = audioLibrary,
                 playbackState = playbackState,
                 fallbackItem = audioLibrary.firstOrNull(),
                 config = screensaverConfig,

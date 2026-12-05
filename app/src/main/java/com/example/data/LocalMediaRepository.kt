@@ -11,11 +11,30 @@ import com.example.R
 import com.example.model.MediaSourceType
 import com.example.model.ZuneMediaItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
 class LocalMediaRepository(private val context: Context) {
+
+    suspend fun discoverMusic(previous: List<ZuneMediaItem>): List<ZuneMediaItem>? = withContext(Dispatchers.IO) {
+        val collection = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val idColumn = android.provider.MediaStore.Audio.Media._ID
+        val known = previous.associateBy { it.uriString }
+        try {
+            val found = mutableListOf<ZuneMediaItem>()
+            context.contentResolver.query(collection, arrayOf(idColumn),
+                "${android.provider.MediaStore.Audio.Media.IS_MUSIC} != 0", null, null)?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    val uri = android.content.ContentUris.withAppendedId(collection, cursor.getLong(0))
+                    (known[uri.toString()] ?: runCatching { extractMediaItem(uri) }.getOrNull())?.let { found.add(it) }
+                }
+            } ?: return@withContext null
+            found
+        } catch (_: SecurityException) { null }
+    }
 
     fun getBundledTracks(): List<ZuneMediaItem> = listOf(
         ZuneMediaItem(
@@ -160,7 +179,7 @@ class LocalMediaRepository(private val context: Context) {
         }
         runCatching { retriever.release() }
 
-        val defaultArt = if (isVideo) R.drawable.img_zune_artist_backdrop else R.drawable.img_album_neon
+        val defaultArt = if (isVideo) R.drawable.img_zune_artist_backdrop else R.drawable.zhd2_icon_art
         return ZuneMediaItem(
             id = "local_${uri.toString().hashCode()}",
             title = title,

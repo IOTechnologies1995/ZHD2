@@ -81,7 +81,8 @@ fun ZuneScreensaverOverlay(
     fallbackItem: ZuneMediaItem?,
     config: ScreensaverConfig,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    library: List<ZuneMediaItem> = emptyList()
 ) {
     BackHandler(enabled = true) { onDismiss() }
 
@@ -187,6 +188,9 @@ fun ZuneScreensaverOverlay(
 
         // 2. Screensaver Visual Mode
         when (config.style) {
+            ScreensaverStyle.HERITAGE_DESKTOP, ScreensaverStyle.HERITAGE_HD -> {
+                HeritageBody(activeItem, library, config.style == ScreensaverStyle.HERITAGE_DESKTOP, kenBurnsPhase, accent.primary)
+            }
             ScreensaverStyle.ZUNE_MARQUEE -> {
                 ZuneMarqueeScreensaverBody(
                     artistText = artistText,
@@ -571,6 +575,46 @@ private fun AuroraWaveScreensaverBody(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun HeritageBody(item: ZuneMediaItem?, library: List<ZuneMediaItem>, desktop: Boolean, drift: Float, accent: Color) {
+    var phase by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(desktop) { while (true) { delay(8000L); phase++ } }
+    val albums = remember(library) { library.filter { !it.isVideo && (!it.artworkUri.isNullOrBlank() || it.artworkResId != null) }.distinctBy { it.artist to it.album } }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
+        val landscape = maxWidth > maxHeight
+        val artSize = minOf(maxWidth * 0.52f, maxHeight * 0.36f, 240.dp)
+        if (desktop && albums.isNotEmpty()) {
+            val cols = if (landscape) 8 else 4
+            val tile = maxWidth / cols
+            Column(Modifier.fillMaxSize().alpha(0.23f)) {
+                repeat(if (landscape) 4 else 7) { row ->
+                    Row {
+                        repeat(cols) { col ->
+                            val index = ((phase * 7 + row * cols + col) % albums.size).toInt()
+                            ZuneArtworkBox(item = albums[index], size = tile)
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(text = if (phase % 2L == 0L) item?.artist.orEmpty() else item?.album.orEmpty(),
+                fontSize = 72.sp, color = ZuneWhite.copy(alpha = 0.12f), maxLines = 2,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp))
+        }
+        Column(Modifier.align(Alignment.Center).graphicsLayer {
+            translationX = 8f * cos(drift)
+            translationY = 8f * sin(drift)
+        }, horizontalAlignment = Alignment.CenterHorizontally) {
+            ZuneArtworkBox(item = item, size = artSize)
+            Spacer(Modifier.height(12.dp))
+            Text("now playing", color = ZuneTextSecondary, style = MaterialTheme.typography.labelSmall)
+            Text(item?.artist.orEmpty(), color = accent, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item?.title.orEmpty(), color = ZuneWhite, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item?.album.orEmpty(), color = ZuneTextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

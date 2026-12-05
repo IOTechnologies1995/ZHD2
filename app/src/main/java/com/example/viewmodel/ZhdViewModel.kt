@@ -96,10 +96,35 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
     val importedMedia: StateFlow<List<ZuneMediaItem>> = prefsRepo.importedMediaFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val audioLibrary: StateFlow<List<ZuneMediaItem>> = importedMedia
-        .map { imported ->
-            (imported.filter { !it.isVideo } + bundledTracks)
-                .distinctBy { it.id }
+    private val discoveredMusic = MutableStateFlow<List<ZuneMediaItem>>(emptyList())
+    private var discoveryJob: kotlinx.coroutines.Job? = null
+
+    fun refreshDeviceMusic() {
+        if (discoveryJob?.isActive == true) return
+        discoveryJob = viewModelScope.launch {
+            val cache = getApplication<Application>().getSharedPreferences("discovered_metadata", Context.MODE_PRIVATE)
+            val adapter = com.squareup.moshi.Moshi.Builder().addLast(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory()).build().adapter(ZuneMediaItem::class.java)
+            val scanned = localMediaRepo.discoverMusic(discoveredMusic.value).orEmpty()
+            discoveredMusic.value = scanned.map { item ->
+                runCatching { cache.getString(item.id, null)?.let { adapter.fromJson(it) } }.getOrNull()?.takeIf { it.uriString == item.uriString } ?: item
+            }
+            if (prefsRepo.autoFetchWebInfoFlow.first()) {
+                for (item in discoveredMusic.value) {
+                    if (cache.getString(item.id, null) != null) continue
+                    val enriched = mediaInfoFetcher.enrichItem(item)
+                    if (enriched != item) {
+                        cache.edit().putString(item.id, adapter.toJson(enriched)).apply()
+                        discoveredMusic.update { list -> list.map { if (it.id == item.id) enriched else it } }
+                    }
+                    kotlinx.coroutines.delay(1500L)
+                }
+            }
+        }
+    }
+
+    val audioLibrary: StateFlow<List<ZuneMediaItem>> = combine(importedMedia, discoveredMusic) { imported, discovered ->
+            (imported.filter { !it.isVideo } + discovered + bundledTracks)
+                .distinctBy { listOf(it.title.lowercase(), it.artist.lowercase(), it.album.lowercase(), it.durationMs.toString(), it.formatLabel) }
                 .sortedBy { it.title.lowercase() }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, bundledTracks)
@@ -177,15 +202,6 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             prefsRepo.equalizerPresetFlow.collect { preset ->
                 playerManager.applyEqualizerPreset(preset)
-            }
-        }
-        viewModelScope.launch {
-            prefsRepo.spotifyTokenFlow.collect { bundle ->
-                val connected = bundle.accessToken.isNotBlank()
-                _spotifyState.update { it.copy(isConnected = connected) }
-                if (connected && _spotifyState.value.profile == null) {
-                    refreshSpotifyData()
-                }
             }
         }
     }

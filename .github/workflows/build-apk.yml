@@ -2,7 +2,7 @@ name: Build ZHD2 APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, heritage/android-modernization ]
   workflow_dispatch:
 
 permissions:
@@ -69,6 +69,7 @@ jobs:
           retention-days: 30
 
       - name: Publish APK for AXIS
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
