@@ -48,6 +48,8 @@ enum class ZuneUiStyle(val displayName: String, val subtitle: String) {
 }
 
 enum class ScreensaverStyle(val displayName: String, val subtitle: String) {
+    HERITAGE_DESKTOP("heritage desktop", "Rotating album wall and featured track"),
+    HERITAGE_HD("heritage hd", "Oversized kinetic artist typography"),
     ZUNE_MARQUEE("zune hd marquee", "Gliding giant artist & track kinetic typography"),
     ALBUM_DRIFT("album drift", "Floating album cover across pitch-black OLED"),
     AURORA_SPECTRUM("aurora wave", "Animated Zune ribbon waves & centered title")
