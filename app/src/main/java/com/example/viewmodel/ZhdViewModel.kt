@@ -96,10 +96,19 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
     val importedMedia: StateFlow<List<ZuneMediaItem>> = prefsRepo.importedMediaFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val audioLibrary: StateFlow<List<ZuneMediaItem>> = importedMedia
-        .map { imported ->
-            (imported.filter { !it.isVideo } + bundledTracks)
-                .distinctBy { it.id }
+    private val discoveredMusic = MutableStateFlow<List<ZuneMediaItem>>(emptyList())
+    private var discoveryJob: kotlinx.coroutines.Job? = null
+
+    fun refreshDeviceMusic() {
+        if (discoveryJob?.isActive == true) return
+        discoveryJob = viewModelScope.launch {
+            discoveredMusic.value = localMediaRepo.discoverMusic(discoveredMusic.value).orEmpty()
+        }
+    }
+
+    val audioLibrary: StateFlow<List<ZuneMediaItem>> = combine(importedMedia, discoveredMusic) { imported, discovered ->
+            (imported.filter { !it.isVideo } + discovered + bundledTracks)
+                .distinctBy { listOf(it.title.lowercase(), it.artist.lowercase(), it.album.lowercase(), it.durationMs.toString(), it.formatLabel) }
                 .sortedBy { it.title.lowercase() }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, bundledTracks)
