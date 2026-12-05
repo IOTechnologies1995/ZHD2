@@ -109,13 +109,16 @@ class MainActivity : ComponentActivity() {
             val fontStyle by viewModel.fontStyle.collectAsStateWithLifecycle()
             val uiStyle by viewModel.uiStyle.collectAsStateWithLifecycle()
             val backgroundConfig by viewModel.backgroundConfig.collectAsStateWithLifecycle()
+            val themePlayback by viewModel.playbackState.collectAsStateWithLifecycle()
+            val themeItem = themePlayback.currentItem
             var showStartupSplash by rememberSaveable { mutableStateOf(true) }
 
             Zhd2Theme(
                 accent = accent,
                 fontStyle = fontStyle,
                 uiStyle = uiStyle,
-                backgroundConfig = backgroundConfig
+                backgroundConfig = backgroundConfig,
+                albumArt = themeItem?.artworkUri?.takeIf { it.isNotBlank() } ?: themeItem?.artworkResId
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     ZhdAppShell(
