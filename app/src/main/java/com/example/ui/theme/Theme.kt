@@ -47,6 +47,8 @@ val LocalZuneThemeTokens = staticCompositionLocalOf {
     )
 }
 
+val LocalZuneAlbumArt = staticCompositionLocalOf<Any?> { null }
+
 val LocalZuneBackground = staticCompositionLocalOf {
     ZuneBackgroundConfig()
 }
@@ -57,6 +59,7 @@ fun Zhd2Theme(
     fontStyle: ZuneFontStyle = ZuneFontStyle.METRO_LIGHT,
     uiStyle: ZuneUiStyle = ZuneUiStyle.ZUNE_HD,
     backgroundConfig: ZuneBackgroundConfig = ZuneBackgroundConfig(),
+    albumArt: Any? = null,
     content: @Composable () -> Unit
 ) {
     val accentColors = ZuneAccentColors(
@@ -121,7 +124,8 @@ fun Zhd2Theme(
         LocalZuneAccent provides accentColors,
         LocalZuneUiStyle provides uiStyle,
         LocalZuneThemeTokens provides uiTokens,
-        LocalZuneBackground provides backgroundConfig
+        LocalZuneBackground provides backgroundConfig,
+        LocalZuneAlbumArt provides albumArt
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
