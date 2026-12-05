@@ -95,7 +95,7 @@ fun SettingsScreen(
 ) {
     val accent = LocalZuneAccent.current
     val tokens = LocalZuneThemeTokens.current
-    val tabs = listOf("appearance", "screensaver", "equalizer", "services", "about")
+    val tabs = listOf("appearance", "screensaver", "equalizer", "metadata", "about")
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
 
@@ -683,45 +683,7 @@ fun SettingsScreen(
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 110.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(tokens.tile)
-                                .border(1.dp, SpotifyEmerald.copy(alpha = 0.6f))
-                                .padding(16.dp)
-                        ) {
-                            Text(text = "SPOTIFY", style = MaterialTheme.typography.labelSmall, color = SpotifyEmerald)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (spotifyState.isConnected) "connected (${spotifyState.profile?.displayName ?: "user"})" else "not connected",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = ZuneWhite
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            MetroActionTile(label = "manage spotify", onClick = onOpenSpotify)
-                        }
-                    }
 
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(tokens.tile)
-                                .border(1.dp, PandoraBlue.copy(alpha = 0.6f))
-                                .padding(16.dp)
-                        ) {
-                            Text(text = "PANDORA", style = MaterialTheme.typography.labelSmall, color = PandoraBlue)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (pandoraState.isPandoraAppInstalled) "pandora android app linked" else "web & custom station links active",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = ZuneWhite
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            MetroActionTile(label = "open pandora hub", onClick = onOpenPandora)
-                        }
-                    }
 
                     item {
                         Column(
