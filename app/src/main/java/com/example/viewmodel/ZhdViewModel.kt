@@ -179,15 +179,6 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
                 playerManager.applyEqualizerPreset(preset)
             }
         }
-        viewModelScope.launch {
-            prefsRepo.spotifyTokenFlow.collect { bundle ->
-                val connected = bundle.accessToken.isNotBlank()
-                _spotifyState.update { it.copy(isConnected = connected) }
-                if (connected && _spotifyState.value.profile == null) {
-                    refreshSpotifyData()
-                }
-            }
-        }
     }
 
     override fun onCleared() {
