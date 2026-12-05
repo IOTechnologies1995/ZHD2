@@ -139,6 +139,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val audioPermission: String
+        get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private val audioPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.refreshDeviceMusic()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (ContextCompat.checkSelfPermission(this, audioPermission) == PackageManager.PERMISSION_GRANTED) {
+            viewModel.refreshDeviceMusic()
+        } else {
+            val prefs = getPreferences(Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("audio_permission_requested", false)) {
+                prefs.edit().putBoolean("audio_permission_requested", true).apply()
+                audioPermissionLauncher.launch(audioPermission)
+            }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
