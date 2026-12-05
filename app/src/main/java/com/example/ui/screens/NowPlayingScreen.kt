@@ -312,14 +312,34 @@ fun NowPlayingScreen(
                 }
             }
 
-            if (!item?.externalDeepLink.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                MetroActionTile(
-                    label = "open full track in spotify",
-                    accentHighlight = true,
-                    onClick = { onOpenExternalLink(item!!.externalDeepLink!!) },
-                    modifier = Modifier.fillMaxWidth()
-                )
+            if (item != null && !item.isVideo) {
+                var showSpotifyMenu by remember { mutableStateOf(false) }
+                Box {
+                    MetroActionTile(
+                        label = "find on spotify",
+                        accentHighlight = true,
+                        onClick = { showSpotifyMenu = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = showSpotifyMenu,
+                        onDismissRequest = { showSpotifyMenu = false }
+                    ) {
+                        listOf(
+                            "song" to "${item.title} ${item.artist}",
+                            "album" to "${item.album} ${item.artist}",
+                            "artist" to item.artist
+                        ).forEach { (label, query) ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("find $label") },
+                                onClick = {
+                                    showSpotifyMenu = false
+                                    onOpenExternalLink("https://open.spotify.com/search/" + android.net.Uri.encode(query))
+                                }
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.weight(1f))
