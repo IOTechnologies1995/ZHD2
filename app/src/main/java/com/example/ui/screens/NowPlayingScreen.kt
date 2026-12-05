@@ -124,29 +124,7 @@ fun NowPlayingScreen(
                 onSwipeUp = { showQueueSheet = true }
             )
     ) {
-        // Atmospheric Zune Artist Backdrop
-        Image(
-            painter = painterResource(id = R.drawable.img_zune_artist_backdrop),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(0.32f)
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            ZuneBlack.copy(alpha = 0.78f),
-                            ZuneBlack.copy(alpha = 0.48f),
-                            ZuneBlack.copy(alpha = 0.96f)
-                        )
-                    )
-                )
-        )
+        com.example.ui.components.ZuneWallpaperBackdrop(dimOverlayAlpha = 0.68f)
 
         Column(
             modifier = Modifier
