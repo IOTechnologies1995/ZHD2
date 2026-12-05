@@ -76,6 +76,7 @@ fun SettingsScreen(
     pandoraState: PandoraUiState,
     autoFetchWebInfo: Boolean,
     isFetchingWebInfo: Boolean,
+    metadataProgress: String = "",
     onSelectAccent: (ZuneAccent) -> Unit,
     onSelectFontStyle: (ZuneFontStyle) -> Unit,
     onSelectUiStyle: (ZuneUiStyle) -> Unit,
@@ -726,8 +727,9 @@ fun SettingsScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.height(12.dp))
+                            if (metadataProgress.isNotBlank()) Text(metadataProgress, color = ZuneTextSecondary)
                             MetroActionTile(
-                                label = if (isFetchingWebInfo) "fetching web info..." else "refresh imported track info",
+                                label = if (isFetchingWebInfo) "fetching web info..." else "refresh library track info",
                                 accentHighlight = true,
                                 onClick = { if (!isFetchingWebInfo) onRefreshAllWebInfo() },
                                 modifier = Modifier

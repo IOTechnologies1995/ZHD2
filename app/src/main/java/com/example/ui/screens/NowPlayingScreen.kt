@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -126,83 +129,12 @@ fun NowPlayingScreen(
     ) {
         com.example.ui.components.ZuneWallpaperBackdrop(dimOverlayAlpha = 0.68f)
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .widthIn(max = 620.dp)
-                .align(Alignment.Center)
-                .padding(horizontal = 24.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Top Bar: Back + Zune Artist Mega Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("now_playing_back")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = ZuneWhite
-                    )
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "NOW PLAYING",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = accent.primary
-                    )
-                    Text(
-                        text = item?.artist?.lowercase() ?: "nothing queued",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = ZuneWhite.copy(alpha = 0.85f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (item != null && !item.isVideo) {
-                    IconButton(
-                        onClick = onLaunchScreensaver,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("now_playing_screensaver_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AutoAwesome,
-                            contentDescription = "Launch screensaver",
-                            tint = accent.primary
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = { showQueueSheet = true },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("now_playing_queue_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                        contentDescription = "Up next queue",
-                        tint = ZuneWhite
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
+        BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            val wide = maxWidth > maxHeight && maxWidth >= 480.dp
+            val artwork: @Composable (Modifier) -> Unit = { artworkModifier ->
             // Swipeable Square Album Art (swipe left/right to skip like Zune HD!)
             Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.78f)
-                    .aspectRatio(1f)
+                modifier = artworkModifier
                     .border(1.dp, ZuneBorder)
                     .pointerInput(item?.id) {
                         detectHorizontalDragGestures(
@@ -236,6 +168,8 @@ fun NowPlayingScreen(
                 }
             }
 
+            }
+            val details: @Composable () -> Unit = {
             Spacer(modifier = Modifier.height(22.dp))
 
             // Track Metadata + Pin & Favorite Actions
@@ -320,8 +254,8 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
-
+            }
+            val transport: @Composable () -> Unit = {
             // Zune Seekbar & Timestamps
             val duration = playbackState.durationMs.coerceAtLeast(1L)
             var scrubbingValue by remember(item?.id) { mutableStateOf<Float?>(null) }
@@ -454,6 +388,89 @@ fun NowPlayingScreen(
                 color = ZuneTextMuted
             )
             Spacer(modifier = Modifier.height(8.dp))
+            }
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Top Bar: Back + Zune Artist Mega Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("now_playing_back")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = ZuneWhite
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "NOW PLAYING",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent.primary
+                    )
+                    Text(
+                        text = item?.artist?.lowercase() ?: "nothing queued",
+                        style = MaterialTheme.typography.displaySmall,
+                        color = ZuneWhite.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (item != null && !item.isVideo) {
+                    IconButton(
+                        onClick = onLaunchScreensaver,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("now_playing_screensaver_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = "Launch screensaver",
+                            tint = accent.primary
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = { showQueueSheet = true },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("now_playing_queue_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                        contentDescription = "Up next queue",
+                        tint = ZuneWhite
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+                if (wide) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                            artwork(Modifier.size(minOf(maxWidth, maxHeight)))
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1.4f).fillMaxSize().verticalScroll(rememberScrollState())) {
+                            transport()
+                            details()
+                        }
+                    }
+                } else {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        artwork(Modifier.fillMaxWidth(0.78f).widthIn(max = 420.dp).aspectRatio(1f))
+                        details()
+                    }
+                    transport()
+                }
+            }
         }
     }
 

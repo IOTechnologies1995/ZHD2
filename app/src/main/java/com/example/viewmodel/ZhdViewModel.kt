@@ -109,15 +109,7 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
                 runCatching { cache.getString(item.id, null)?.let { adapter.fromJson(it) } }.getOrNull()?.takeIf { it.uriString == item.uriString } ?: item
             }
             if (prefsRepo.autoFetchWebInfoFlow.first()) {
-                for (item in discoveredMusic.value) {
-                    if (cache.getString(item.id, null) != null) continue
-                    val enriched = mediaInfoFetcher.enrichItem(item)
-                    if (enriched != item) {
-                        cache.edit().putString(item.id, adapter.toJson(enriched)).apply()
-                        discoveredMusic.update { list -> list.map { if (it.id == item.id) enriched else it } }
-                    }
-                    kotlinx.coroutines.delay(1500L)
-                }
+                enrichImportedItems(discoveredMusic.value, forceRefresh = false)
             }
         }
     }
@@ -191,6 +183,8 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
+    private val _metadataProgress = MutableStateFlow("")
+    val metadataProgress = _metadataProgress.asStateFlow()
     private val _isFetchingWebInfo = MutableStateFlow(false)
     val isFetchingWebInfo: StateFlow<Boolean> = _isFetchingWebInfo.asStateFlow()
 
@@ -285,9 +279,10 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
 
     fun fetchWebInfoForAllImported() {
         viewModelScope.launch {
-            val current = prefsRepo.importedMediaFlow.first()
+            discoveryJob?.join()
+            val current = (prefsRepo.importedMediaFlow.first() + discoveredMusic.value).distinctBy { it.id }
             if (current.isEmpty()) {
-                _statusMessage.value = "No imported files to update."
+                _statusMessage.value = "No local media files to update."
                 return@launch
             }
             enrichImportedItems(current, forceRefresh = true)
@@ -295,26 +290,32 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun enrichImportedItems(targets: List<ZuneMediaItem>, forceRefresh: Boolean) {
-        if (targets.isEmpty()) return
+        if (targets.isEmpty() || _isFetchingWebInfo.value) return
         _isFetchingWebInfo.value = true
+        _metadataProgress.value = "0 / ${targets.size} scanned"
         var updatedCount = 0
+        var scanned = 0
+        val cache = getApplication<Application>().getSharedPreferences("discovered_metadata", Context.MODE_PRIVATE)
+        val adapter = com.squareup.moshi.Moshi.Builder().addLast(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory()).build().adapter(ZuneMediaItem::class.java)
         try {
-            val enrichedMap = mutableMapOf<String, ZuneMediaItem>()
             for (target in targets) {
                 val enriched = mediaInfoFetcher.enrichItem(target, forceRefresh = forceRefresh)
                 if (enriched != target) {
-                    enrichedMap[target.id] = enriched
+                    if (discoveredMusic.value.any { it.id == target.id && it.uriString == target.uriString }) {
+                        cache.edit().putString(target.id, adapter.toJson(enriched)).apply()
+                        discoveredMusic.update { list -> list.map { if (it.id == target.id && it.uriString == target.uriString) enriched else it } }
+                    }
+                    val latest = prefsRepo.importedMediaFlow.first()
+                    if (latest.any { it.id == target.id && it.uriString == target.uriString }) {
+                        prefsRepo.saveImportedMedia(latest.map { if (it.id == target.id && it.uriString == target.uriString) enriched else it })
+                    }
                     updatedCount++
                 }
+                scanned++
+                _metadataProgress.value = "$scanned / ${targets.size} scanned • $updatedCount updated"
+                if (scanned < targets.size) kotlinx.coroutines.delay(1500L)
             }
-            if (enrichedMap.isNotEmpty()) {
-                val latest = prefsRepo.importedMediaFlow.first()
-                val merged = latest.map { existing -> enrichedMap[existing.id] ?: existing }
-                prefsRepo.saveImportedMedia(merged)
-                _statusMessage.value = "Fetched web album art & info for $updatedCount item${if (updatedCount == 1) "" else "s"}."
-            } else if (forceRefresh) {
-                _statusMessage.value = "No additional web info found for selected media."
-            }
+            _statusMessage.value = "Scanned $scanned files: $updatedCount updated, ${scanned - updatedCount} unchanged or unmatched."
         } finally {
             _isFetchingWebInfo.value = false
         }

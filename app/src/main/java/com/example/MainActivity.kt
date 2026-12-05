@@ -202,6 +202,7 @@ private fun ZhdAppShell(
     val spotifyState by viewModel.spotifyState.collectAsStateWithLifecycle()
     val pandoraState by viewModel.pandoraState.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+    val metadataProgress by viewModel.metadataProgress.collectAsStateWithLifecycle()
     val isFetchingWebInfo by viewModel.isFetchingWebInfo.collectAsStateWithLifecycle()
     val autoFetchWebInfo by viewModel.autoFetchWebInfo.collectAsStateWithLifecycle()
 
@@ -651,6 +652,7 @@ private fun ZhdAppShell(
                         onSetBackgroundOpacity = { viewModel.setBackgroundOpacity(it) },
                         onResetCustomBackground = { viewModel.clearCustomBackground() },
                         onToggleAutoFetchWebInfo = { viewModel.setAutoFetchWebInfo(it) },
+                        metadataProgress = metadataProgress,
                         onRefreshAllWebInfo = { viewModel.fetchWebInfoForAllImported() },
                         onOpenSpotify = { navController.navigate(ZhdRoutes.SPOTIFY) },
                         onOpenPandora = { navController.navigate(ZhdRoutes.PANDORA) },
