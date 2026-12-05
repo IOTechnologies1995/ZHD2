@@ -261,10 +261,20 @@ private fun ZuneHdPanoramaHome(
             HorizontalPager(
                 state = pagerState,
                 contentPadding = PaddingValues(end = 48.dp),
-                pageSpacing = 8.dp,
+                pageSpacing = (-12).dp,
                 beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
+                val offset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                Box(
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        val distance = kotlin.math.abs(offset).coerceIn(0f, 1f)
+                        translationX = offset * size.width * 0.12f
+                        scaleX = 1f - distance * 0.045f
+                        scaleY = 1f - distance * 0.045f
+                        alpha = 1f - distance * 0.22f
+                    }
+                ) {
                 when (page) {
                     0 -> ZuneHdKineticMainMenuPane(
                         playbackState = playbackState,
@@ -293,13 +303,8 @@ private fun ZuneHdPanoramaHome(
                         isPlaying = playbackState.isPlaying,
                         onPlayTile = onPlayTile
                     )
-                    else -> PanoramaServicesPane(
-                        spotifyState = spotifyState,
-                        pandoraState = pandoraState,
-                        onOpenSpotify = onOpenSpotify,
-                        onOpenPandora = onOpenPandora,
-                        onLaunchPandoraStation = onLaunchPandoraStation
-                    )
+                    else -> Unit
+                }
                 }
             }
         }
