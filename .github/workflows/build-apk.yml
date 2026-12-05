@@ -2,7 +2,7 @@ name: Build ZHD2 APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, heritage/android-modernization ]
   workflow_dispatch:
 
 permissions:
