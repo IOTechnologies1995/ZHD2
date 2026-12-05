@@ -653,6 +653,7 @@ private fun ZhdAppShell(
             exit = fadeOut(tween(260))
         ) {
             ZuneScreensaverOverlay(
+                library = audioLibrary,
                 playbackState = playbackState,
                 fallbackItem = audioLibrary.firstOrNull(),
                 config = screensaverConfig,
