@@ -137,6 +137,18 @@ fun ZuneWallpaperBackdrop(
 
         when (bgConfig.preset) {
             ZuneBackgroundPreset.PURE_BLACK -> Unit
+            ZuneBackgroundPreset.ALBUM_ART -> {
+                val artwork = com.example.ui.theme.LocalZuneAlbumArt.current
+                AsyncImage(
+                    model = coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current)
+                        .data(artwork).crossfade(true).build(),
+                    fallback = painterResource(R.drawable.img_zune_artist_backdrop),
+                    error = painterResource(R.drawable.img_zune_artist_backdrop),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = layerMod
+                )
+            }
             ZuneBackgroundPreset.CUSTOM_PHOTO -> {
                 val path = bgConfig.customImagePath
                 if (!path.isNullOrBlank()) {
