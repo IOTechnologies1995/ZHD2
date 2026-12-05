@@ -179,7 +179,7 @@ class LocalMediaRepository(private val context: Context) {
         }
         runCatching { retriever.release() }
 
-        val defaultArt = if (isVideo) R.drawable.img_zune_artist_backdrop else R.drawable.img_album_neon
+        val defaultArt = if (isVideo) R.drawable.img_zune_artist_backdrop else R.drawable.zhd2_icon_art
         return ZuneMediaItem(
             id = "local_${uri.toString().hashCode()}",
             title = title,
