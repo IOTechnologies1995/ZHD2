@@ -78,6 +78,7 @@ enum class ZuneBackgroundPreset(val displayName: String, val subtitle: String) {
     NEON_SYNTH("neon horizon", "Warm magenta & sunset synth backdrop"),
     INDIE_WASH("indie dusk", "Moody atmospheric dusk tones"),
     RADIO_GRID("metro wave", "Deep teal & electric cyan glow"),
+    ALBUM_ART("album artwork", "Artwork from the current track"),
     CUSTOM_PHOTO("custom photo", "Your chosen device wallpaper")
 }
 
