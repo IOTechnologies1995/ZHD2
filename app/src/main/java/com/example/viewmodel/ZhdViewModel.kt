@@ -102,7 +102,23 @@ class ZhdViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshDeviceMusic() {
         if (discoveryJob?.isActive == true) return
         discoveryJob = viewModelScope.launch {
-            discoveredMusic.value = localMediaRepo.discoverMusic(discoveredMusic.value).orEmpty()
+            val cache = getApplication<Application>().getSharedPreferences("discovered_metadata", Context.MODE_PRIVATE)
+            val adapter = com.squareup.moshi.Moshi.Builder().addLast(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory()).build().adapter(ZuneMediaItem::class.java)
+            val scanned = localMediaRepo.discoverMusic(discoveredMusic.value).orEmpty()
+            discoveredMusic.value = scanned.map { item ->
+                runCatching { cache.getString(item.id, null)?.let { adapter.fromJson(it) } }.getOrNull()?.takeIf { it.uriString == item.uriString } ?: item
+            }
+            if (prefsRepo.autoFetchWebInfoFlow.first()) {
+                for (item in discoveredMusic.value) {
+                    if (cache.getString(item.id, null) != null) continue
+                    val enriched = mediaInfoFetcher.enrichItem(item)
+                    if (enriched != item) {
+                        cache.edit().putString(item.id, adapter.toJson(enriched)).apply()
+                        discoveredMusic.update { list -> list.map { if (it.id == item.id) enriched else it } }
+                    }
+                    kotlinx.coroutines.delay(1500L)
+                }
+            }
         }
     }
 
